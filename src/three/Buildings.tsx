@@ -3,6 +3,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Company, Plot } from "@/domain/types";
 import { performanceColor } from "@/domain/city";
+import type { CityEncoding } from "@/domain/encoding";
 type MaterialKind =
   | "towerGlass"
   | "taperGlass"
@@ -359,6 +360,8 @@ interface Props {
   onSelect: (ticker: string) => void;
   onExplore: (ticker: string) => void;
   onHover: (company: Company | null, x?: number, y?: number) => void;
+  /** Analytical-mode colour override; height is never changed by a mode. */
+  encoding?: CityEncoding | null;
 }
 function Batch({
   parts,
@@ -403,24 +406,15 @@ function Batch({
         drumTrim: props.dark ? "#819897" : "#aac0b8",
         drum: "#a3bba2",
       };
-      color.set(
-        kind === "wall" || kind === "drum"
-          ? performanceColor(
-              lookup.get(p.ticker)?.changePercent ?? 0,
-              props.dark,
-            )
-          : palette[kind],
-      );
+      const meaning = props.encoding
+        ? (props.encoding.colors[p.ticker] ?? props.encoding.neutral)
+        : performanceColor(
+            lookup.get(p.ticker)?.changePercent ?? 0,
+            props.dark,
+          );
+      color.set(kind === "wall" || kind === "drum" ? meaning : palette[kind]);
       if (kind === "towerGlass" || kind === "taperGlass")
-        color.lerp(
-          new THREE.Color(
-            performanceColor(
-              lookup.get(p.ticker)?.changePercent ?? 0,
-              props.dark,
-            ),
-          ),
-          0.48,
-        );
+        color.lerp(new THREE.Color(meaning), props.encoding ? 0.7 : 0.48);
       if (!active && kind !== "shadow")
         color.lerp(new THREE.Color(props.dark ? "#435047" : "#c6cebb"), 0.8);
       mesh.current!.setColorAt(i, color);
@@ -428,7 +422,16 @@ function Batch({
     if (mesh.current.instanceColor)
       mesh.current.instanceColor.needsUpdate = true;
     invalidate();
-  }, [parts, lookup, props.dark, props.matches, props.focus, kind, invalidate]);
+  }, [
+    parts,
+    lookup,
+    props.dark,
+    props.matches,
+    props.focus,
+    props.encoding,
+    kind,
+    invalidate,
+  ]);
   function ticker(e: ThreeEvent<MouseEvent | PointerEvent>) {
     e.stopPropagation();
     return parts[e.instanceId ?? -1]?.ticker;
@@ -501,6 +504,26 @@ export default function Buildings(props: Props) {
       {(Object.keys(pieces) as MaterialKind[]).map((kind) => (
         <Batch key={kind} {...props} parts={pieces[kind]} kind={kind} />
       ))}
+      {props.encoding?.markers?.map((m) => {
+        const plot = props.plots.find((p) => p.ticker === m.ticker);
+        if (!plot || m.size <= 1e-6) return null;
+        const r0 = Math.max(plot.width, plot.depth) * 0.62;
+        return (
+          <mesh
+            key={m.ticker}
+            position={[plot.x, 1.14, plot.z]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <ringGeometry args={[r0, r0 + 0.25 + m.size * 1.6, 40]} />
+            <meshBasicMaterial
+              color={props.dark ? "#84b9f3" : "#1b64be"}
+              transparent
+              opacity={0.85}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        );
+      })}
       {selected && (
         <mesh
           position={[selected.x, 1.16, selected.z]}

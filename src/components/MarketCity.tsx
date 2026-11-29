@@ -65,6 +65,9 @@ import { usePersistentValue } from "@/hooks/usePersistentValue";
 import { useCityPreferences } from "@/hooks/useCityPreferences";
 import CityOnboarding from "./CityOnboarding";
 import GuidedTour from "./GuidedTour";
+import AnalysisDock from "./analysis/AnalysisDock";
+import type { CityEncoding } from "@/domain/encoding";
+import type { ModeId } from "@/modes/registry";
 const CityScene = dynamic(() => import("@/three/CityScene"), {
   ssr: false,
   loading: () => null,
@@ -194,6 +197,26 @@ function MarketCityView({
     [ready, setReady] = useState(false),
     [resetKey, setResetKey] = useState(0);
   const [earningsVisible, setEarningsVisible] = useState(true);
+  // Analytical modes overlay a colour encoding on the same city. They read a
+  // synthetic research fixture and never mutate the quote snapshot.
+  const [mode, setMode] = useState<ModeId>("live");
+  const [encoding, setEncoding] = useState<CityEncoding | null>(null);
+  const activeEncoding = mode === "live" ? null : encoding;
+  const sceneFeatures = useMemo(
+    () =>
+      activeEncoding
+        ? {
+            ...mapFeatures,
+            trails: false,
+            halos: false,
+            breadthGardens: false,
+            breadthRibbons: false,
+            massColumns: false,
+            connections: false,
+          }
+        : mapFeatures,
+    [activeEncoding, mapFeatures],
+  );
   const watchlist = usePersistentSet("market-city-watchlist");
   const [compareSet, setCompareSet] = useState<string[]>([]);
   const cameraBookmarks = useCameraBookmarks();
@@ -554,18 +577,22 @@ function MarketCityView({
         <div className="scene-region" aria-label="Interactive 3D market city">
           <CityScene
             city={city}
-            mapFeatures={mapFeatures}
+            mapFeatures={sceneFeatures}
             disasterEffects={
-              dataMode === "demo" && god.effects && mapFeatures.disasters
+              !activeEncoding &&
+              dataMode === "demo" &&
+              god.effects &&
+              mapFeatures.disasters
             }
+            encoding={activeEncoding}
             season={season}
             snapshot={snapshot}
             selected={selected}
             focus={deep ? selected : null}
             focusedSector={focusedSector}
-            matches={matches}
+            matches={activeEncoding ? activeEncoding.matches : matches}
             dark={dark}
-            layer={layer}
+            layer={activeEncoding ? "market" : layer}
             reduced={reduced}
             traffic={traffic}
             adaptiveQuality={adaptiveQuality}
@@ -616,7 +643,20 @@ function MarketCityView({
           </button>
         </div>
       )}
-      {!listMode && <MapGuide />}
+      {!listMode && mode === "live" && <MapGuide />}
+      <AnalysisDock
+        companies={snapshot.companies}
+        mode={mode}
+        setMode={(m) => {
+          setMode(m);
+          if (m !== "live") setDeep(false);
+        }}
+        selected={selected}
+        onSelect={onSelect}
+        onEncoding={setEncoding}
+        dark={dark}
+        reduced={reduced}
+      />
       {deep && (
         <button
           className="glass back-city"
@@ -745,7 +785,7 @@ function MarketCityView({
           </p>
         </div>
       )}
-      {!selected && !listMode && !earningsVisible && (
+      {!selected && !listMode && !earningsVisible && mode === "live" && (
         <button
           className="glass earnings-toggle"
           onClick={() => setEarningsVisible(true)}
@@ -778,6 +818,7 @@ function MarketCityView({
         watchlistCount={watchlist.items.length}
         compareCount={compareSet.length}
         bookmarkCount={cameraBookmarks.bookmarks.length}
+        encoding={activeEncoding}
       />
       {menu === "watchlist" && (
         <WatchlistPanel
@@ -828,16 +869,20 @@ function MarketCityView({
           onClose={() => setMenu(null)}
         />
       )}
-      {!listMode && !selected && seenCities.hydrated && !seenCities.has(city.id) && (
-        <CityOnboarding
-          city={city}
-          onStartTour={() => {
-            seenCities.add(city.id);
-            setTourStep(0);
-          }}
-          onDismiss={() => seenCities.add(city.id)}
-        />
-      )}
+      {!listMode &&
+        mode === "live" &&
+        !selected &&
+        seenCities.hydrated &&
+        !seenCities.has(city.id) && (
+          <CityOnboarding
+            city={city}
+            onStartTour={() => {
+              seenCities.add(city.id);
+              setTourStep(0);
+            }}
+            onDismiss={() => seenCities.add(city.id)}
+          />
+        )}
       {tourStep !== null && (
         <GuidedTour
           city={city}
@@ -872,13 +917,15 @@ function MarketCityView({
       <div className="status-line">
         <span>
           <span className="status-dot" />
-          {dataMode === "demo"
-            ? "GOD · SIMULATED DATA"
-            : snapshot.companies.some((c) => c.dataStatus === "demo")
-              ? "SHARED SNAPSHOT · INCLUDES DEMO DATA"
-              : stale
-                ? "STALE SNAPSHOT"
-                : "SHARED DATA SNAPSHOT"}
+          {activeEncoding
+            ? "ANALYTICAL MODE · SYNTHETIC RESEARCH DATA"
+            : dataMode === "demo"
+              ? "GOD · SIMULATED DATA"
+              : snapshot.companies.some((c) => c.dataStatus === "demo")
+                ? "SHARED SNAPSHOT · INCLUDES DEMO DATA"
+                : stale
+                  ? "STALE SNAPSHOT"
+                  : "SHARED DATA SNAPSHOT"}
         </span>
         <span>
           {listMode

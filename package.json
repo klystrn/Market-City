@@ -13,7 +13,9 @@
     "music:sync": "tsx scripts/sync-music.ts",
     "predev": "npm run music:sync",
     "prebuild": "npm run music:sync",
-    "bake:layouts": "tsx scripts/bake-layouts.ts"
+    "bake:layouts": "tsx scripts/bake-layouts.ts",
+    "export:fixture": "tsx scripts/export-fixture.ts",
+    "crosscheck": "tsx scripts/export-fixture.ts && python3 -I quant/reference.py"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.0",

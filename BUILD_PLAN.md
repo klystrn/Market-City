@@ -376,3 +376,42 @@ the detail; what to carry forward:
    unlit: buildings were turned ninety degrees out, so their windows and
    shopfronts sat on the side walls. The rotation convention is now documented
    on the type rather than re-derived at each call site.
+
+## Analytical modes — Development Specification v2 (owner scope update)
+The owner supplied *Market City — Development Specification v2* and asked for
+it to be built. It reframes Market City as an information-systems and
+decision-support research platform with ten analytical modes and a
+decision-making study. This pass delivers the P0/P1 scope; P2/P3 modes and
+the study workspace are not started.
+
+1. **Engines in TypeScript, Python as the referee.** The spec proposed a
+   FastAPI service; that breaks the agreed static GitHub Pages target. Engines
+   live in `src/quant` and return the spec's response envelope; a NumPy/SciPy
+   implementation cross-checks them (ADR 0001, **awaiting owner approval**).
+2. **Synthetic, labelled data only.** The demo `history` is decorative, so the
+   modes use a seeded factor-model fixture with known parameters and a planted
+   stress regime (ADR 0002). Its sector factor was strengthened during
+   development after clustering returned one giant cluster. That is recorded
+   in the ADR, not hidden.
+3. **Colour, never height.** Modes recolour buildings and add base rings;
+   market-meaning overlays and brand signatures step aside while a mode is
+   active (ADR 0004). Correlation mode does not move buildings off their plots.
+4. **Every number has a conventional twin.** Each mode has a Table and a
+   Method view of the same result, as the study comparator.
+
+- [x] M0: repository assessment, ADRs, conventions, fixture, traceability matrix
+- [x] Portfolio: min-variance, max-Sharpe, frontier, target return, Ledoit–Wolf, walk-forward backtest with costs
+- [x] Simulation: correlated GBM, iid bootstrap, VaR/ES, fan chart, joint-path city playback, interval coverage
+- [x] Correlation: correlation distance, classical MDS, stress, Procrustes, Ward/average clustering, ARI
+- [x] Volatility: rolling, EWMA, drawdown, percentile city encoding
+- [x] Hand-checked numerical tests and independent NumPy/SciPy/scikit-learn cross-check
+- [x] Four executable research notebooks with interpretation left to the researcher
+- [ ] Systemic risk, valuation, market factors, options, market cycles
+- [ ] Study workspace (§10): protocol, task bank, consent flow, instrumentation, analysis notebook
+- [ ] Real historical data: needs a licensed adapter; none selected
+
+### Validation
+92 `node:test` tests pass (lint and types clean); the static export builds. Solver agreement with SciPy SLSQP:
+minimum-variance weights within 1.4e−8, maximum-Sharpe within 4.2e−9.
+Browser check of every mode at desktop and phone width with no console
+errors and no horizontal overflow.

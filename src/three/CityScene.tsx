@@ -42,6 +42,7 @@ import PerfOverlay, {
 import { pct, weightedChange } from "@/domain/analytics";
 
 import type { MapFeatures } from "@/domain/map-features";
+import type { CityEncoding } from "@/domain/encoding";
 type Props = {
   city: CityDefinition;
   mapFeatures: MapFeatures;
@@ -67,6 +68,7 @@ type Props = {
   onMuseum: () => void;
   earningsVisible: boolean;
   onHideEarnings: () => void;
+  encoding?: CityEncoding | null;
 };
 class SceneBoundary extends Component<
   { children: ReactNode; onFailure: () => void },
@@ -727,8 +729,11 @@ function CityScene(props: Props) {
             onSelect={props.onSelect}
             onExplore={props.onExplore}
             onHover={props.onHover}
+            encoding={props.encoding}
           />
-          {props.mapFeatures.brands && (
+          {/* Brand signatures carry their own colours, so they step aside
+              while an analytical mode's colour encoding is showing. */}
+          {props.mapFeatures.brands && !props.encoding && (
             <SignatureBuildings
               plots={plots}
               companies={props.snapshot.companies}

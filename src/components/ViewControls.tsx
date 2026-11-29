@@ -15,6 +15,8 @@ import type { Menu } from "./control-types";
 import MapDetails from "./MapDetails";
 import type { MapFeatures } from "@/domain/map-features";
 import Radio from "./Radio";
+import { CityLegend } from "./analysis/shared";
+import type { CityEncoding } from "@/domain/encoding";
 import ToolsMenu from "./ToolsMenu";
 import type { SeasonMode } from "@/domain/seasons";
 export default function ViewControls({
@@ -41,6 +43,7 @@ export default function ViewControls({
   watchlistCount,
   compareCount,
   bookmarkCount,
+  encoding,
 }: {
   mapFeatures: MapFeatures;
   setMapFeatures: (v: MapFeatures) => void;
@@ -65,19 +68,25 @@ export default function ViewControls({
   watchlistCount: number;
   compareCount: number;
   bookmarkCount: number;
+  /** An analytical mode's encoding replaces the daily-change legend. */
+  encoding?: CityEncoding | null;
 }) {
   return (
     <footer className="bottom-bar">
       <Radio snapshot={snapshot} />
-      <div className="city-legend">
-        <span>DAILY CHANGE</span>
-        <div className="legend-scale">
-          <span>−5%</span>
-          <i />
-          <span>+5%</span>
+      {encoding ? (
+        <CityLegend encoding={encoding} />
+      ) : (
+        <div className="city-legend">
+          <span>DAILY CHANGE</span>
+          <div className="legend-scale">
+            <span>−5%</span>
+            <i />
+            <span>+5%</span>
+          </div>
+          <p>Building size = market cap</p>
         </div>
-        <p>Building size = market cap</p>
-      </div>
+      )}
       <div className="view-controls">
         <div className="layers-wrap">
           {menu === "layers" && (

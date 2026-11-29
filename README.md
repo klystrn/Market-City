@@ -25,6 +25,38 @@ npm run preview
 
 The production build is a static Next.js export in `out/`. `preview` serves a root-path build. The lockfile pins the installed dependencies.
 
+## Analytical modes (research laboratory)
+
+The **Mode** switcher at the upper left turns the same city into an analytical
+instrument (Development Specification v2). Four modes are built; the other six
+are listed as planned and show nothing they cannot back up.
+
+| Mode | Decision task | City encoding | Conventional view |
+|---|---|---|---|
+| Live market | Sector concentration, largest movers | Height = log market cap, colour = daily move | Market list |
+| Portfolio | Choose an allocation under weight and risk constraints | Holdings lit by weight, base rings | Weights and walk-forward tables |
+| Simulation | Compare probability of loss across scenarios | One sampled joint path's cumulative return, playable | Percentile and coverage tables |
+| Correlation | Find cross-sector pairs with similar returns | Statistical clusters; selection lights closest partners | Pair tables and heatmap |
+| Volatility | Compare risk over a consistent period | Volatility percentile, single-hue ramp | Ranked and sector tables |
+
+Every mode has **City & charts**, **Table** and **Method** views of one result
+envelope, states its data kind as text, and never changes building height.
+Modes run on a deterministic, labelled **synthetic** factor-model dataset,
+never on quotes. Nothing in them is market data, a forecast or a
+recommendation.
+
+```sh
+npm run crosscheck   # re-export the fixture slice and rerun the Python reference
+python3 -I quant/make_notebooks.py --check   # regenerate and execute notebooks
+```
+
+Python (`quant/requirements.txt`) is only needed for the reference
+implementation and notebooks; building and testing the site does not need it.
+Start with [docs/repo-assessment.md](docs/repo-assessment.md), the decision
+records in [docs/decisions](docs/decisions), the theory and hand-worked
+examples in [docs/methodology](docs/methodology), and
+[docs/research/traceability.md](docs/research/traceability.md).
+
 ## Choose your city
 
 The globe control in the header switches between three layouts of the same seeded dataset. The choice is stored in your browser and survives a reload.
@@ -137,8 +169,15 @@ src/domain/cities/ One module per city: tiers, districts, landmarks, roads, plot
 src/data/          Deterministic, labeled development fixtures
 src/data/layouts/  Generated plot fixtures — run `npm run bake:layouts` to rebuild
 src/services/      Commands, replaceable providers, validation, audio and bulletins
+src/quant/         Analytical engines: portfolio, simulation, correlation, volatility, fixture
+src/modes/         Registry of the ten analytical modes and their decision tasks
+src/components/analysis/  Mode panels, SVG charts and the mode switcher
 scripts/           Credential-bearing refresh execution (never browser code)
-tests/             Domain, layout, city and provider contract checks
+tests/             Domain, layout, city, provider and numerical checks
+quant/             Independent Python reference implementation and notebook generator
+notebooks/         Reproducible research notebooks (synthetic data, no conclusions)
+data/fixtures/     Frozen cross-check input and Python reference output
+docs/              Assessment, decision records, methodology and research records
 ```
 
 Buildings use twelve procedural massing variations, including faceted oval towers, twin towers with skybridges, Art Deco crowns, terraced towers, courtyard campuses and colonnades. Four-sided window grids, cornices, entrances, roof equipment and parapets remain visible when orbiting. Lot sizes and heights use compressed market capitalization.
