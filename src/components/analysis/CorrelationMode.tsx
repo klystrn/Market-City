@@ -173,8 +173,19 @@ export default function CorrelationMode({
       { length: Math.max(...r.clusters) + 1 },
       (_, k) => r.clusters.filter((c) => c === k).length,
     );
+    const values: Record<string, string> = {};
+    const sel = selected ? r.tickers.indexOf(selected) : -1;
+    r.tickers.forEach(
+      (t, i) =>
+        (values[t] =
+          sel >= 0 && i !== sel
+            ? `ρ ${r.correlation[sel][i].toFixed(2)} with ${selected} · cluster ${r.clusters[i] + 1}`
+            : `Cluster ${r.clusters[i] + 1}`),
+    );
     onEncoding({
       mode: "correlation",
+      values,
+      valueLabel: "Statistical cluster",
       title:
         selected && partners.length
           ? `${selected}: five most correlated`

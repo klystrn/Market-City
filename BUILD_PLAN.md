@@ -423,3 +423,10 @@ errors and no horizontal overflow.
 - **Web Worker**: measured first (2.1 s worst backtest, 0.9 s 20-asset optimiser, 0.5 s bulk betas), then moved those jobs off the main thread via an esbuild-bundled worker, because Turbopack's static export does not compile module workers.
 - **Not done, deliberately:** moving buildings off their plots in Correlation mode (ADR 0004).
 - **Errors caught and corrected during the pass:** an unbiasedness claim about CAPM betas (omitted *independent* factors do not bias them); two test expectations (a no-op assertion and a Monte Carlo spread too narrow to produce rejections); a chart mixing volatility and correlation on one axis.
+
+### Third pass: responsiveness, accessibility, business analysis
+- **Measured before changing.** Engines still on the main thread were small (rolling betas 114 ms per selection, cycles 43 ms); rolling betas moved to the worker. Production-build long-task probes showed 150–190 ms on every interaction, but plain orbiting of the live city showed the same (272 ms), so the remainder is software-rendered WebGL in the headless test browser. The earlier report claim that it came from mode computation was wrong and has been corrected.
+- **Cancellation.** Each panel owns its worker; a superseded job is terminated, and workers are terminated on unmount. Verified in the browser: overlapping backtests were cancelled and the panel settled on the final setting.
+- **Colour is never the only channel.** Every encoding carries per-company text values, shown in the list view (phone width or "list" in Layers & view) and in tooltips.
+- **Business analysis** (`docs/business/`): stakeholder quadrant, user journeys, data-flow diagram (Mermaid, validated with the Mermaid parser), feasibility and city-vs-table trade-offs, prioritised backlog, and `quant/value_model.py` with hypothetical inputs and sensitivity. Under its base assumptions, break-even needs about 29 s saved per task.
+- **Shared report**: the project report is also a Claude doc that can be edited and shared from claude.ai.

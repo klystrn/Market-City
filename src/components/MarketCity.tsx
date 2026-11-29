@@ -613,8 +613,9 @@ function MarketCityView({
         <MarketList
           city={city}
           snapshot={snapshot}
-          matches={matches}
+          matches={activeEncoding ? activeEncoding.matches : matches}
           onSelect={onSelect}
+          encoding={activeEncoding}
         />
       )}
       {!ready && !listMode && (
@@ -708,6 +709,12 @@ function MarketCityView({
             </b>
           </div>
           <p>{hover.company.name}</p>
+          {activeEncoding?.values?.[hover.company.ticker] && (
+            <p className="tooltip-encoding">
+              {activeEncoding.valueLabel}:{" "}
+              {activeEncoding.values[hover.company.ticker]}
+            </p>
+          )}
           <strong>{money(hover.company.price)}</strong>
           <span className="fine-print">
             {hover.company.dataStatus.toUpperCase()} · $

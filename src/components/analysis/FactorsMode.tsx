@@ -5,7 +5,7 @@ import type { QuantRequest } from "@/workers/quant-jobs";
 import {
   fit,
   outOfSampleR2,
-  rollingBetas,
+  type rollingBetas,
   type Covariance,
 } from "@/quant/factors";
 import { column } from "@/quant/stats";
@@ -100,8 +100,17 @@ export default function FactorsMode({
         ? divergingAround(r.coef[ci], centre, 0.6, false, "blue-orange")
         : "#e4e1d6";
     });
+    const values: Record<string, string> = {};
+    fixture.securities.forEach((s, j) => {
+      const r = all[j];
+      values[s.ticker] = r
+        ? `β ${r.coef[ci].toFixed(2)} (95% CI ${(r.coef[ci] - 1.96 * r.se[ci]).toFixed(2)} to ${(r.coef[ci] + 1.96 * r.se[ci]).toFixed(2)})`
+        : "could not estimate";
+    });
     onEncoding({
       mode: "factors",
+      values,
+      valueLabel: `${coefName} beta`,
       title: `${coefName} beta, ${window}-day OLS`,
       colors,
       neutral: "#e4e1d6",
@@ -159,16 +168,20 @@ export default function FactorsMode({
       }),
     [sec, y, window, factorsFor, covariance, fixture, T],
   );
-  const rolling = useMemo(
-    () =>
-      rollingBetas(
+  const rollingRequest = useMemo<QuantRequest>(
+    () => ({
+      kind: "rolling-betas",
+      args: {
         y,
-        factorsFor(sec.sector, 0, T).map((f) => f.values),
-        126,
-        5,
-      ),
+        x: factorsFor(sec.sector, 0, T).map((f) => f.values),
+        window: 126,
+        step: 5,
+      },
+    }),
     [y, factorsFor, sec, T],
   );
+  const rolling =
+    useQuantJob<ReturnType<typeof rollingBetas>>(rollingRequest).result ?? [];
   const oos = useMemo(() => {
     try {
       return outOfSampleR2(

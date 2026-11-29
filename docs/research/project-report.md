@@ -140,8 +140,12 @@ portfolio backtest rebalanced every five days), 0.9 s for a 20-asset efficient
 frontier, 0.9 s for a 5,000-path simulation and 0.5 s for 133 factor
 regressions. Turbopack's static export does not compile module workers, so the
 worker is bundled separately with esbuild. Afterwards, the worst case left the
-page responding within 19 ms; roughly 200 ms of synchronous work remains when
-switching modes.
+page responding within 19 ms. Each panel owns its worker, so a superseded job
+is cancelled rather than left to finish (verified: rapid changes terminated
+two running backtests). Long tasks of 150–190 ms remain on every interaction
+in the headless test browser, but they also appear when simply orbiting the
+live city, so they come from software-rendered 3D frames there, not from the
+analysis; frame cost on real devices has not been measured.
 
 ## 5. Data
 
@@ -298,6 +302,11 @@ resolve, not hidden.
 **Engineering results.** All ten engines meet their acceptance criteria and
 agree with independent implementations to within the margins above. The study
 workspace, analysis pipeline and optional real-data path are built and tested.
+A business-analysis pack (`docs/business/`) adds a stakeholder map, user
+journeys, a data-flow diagram, a feasibility assessment, a prioritised backlog
+and a value model. On hypothetical inputs, the model says the city would need
+to save about 29 seconds per task to break even over three years. That is an
+assumption-driven target for the study, not a result.
 
 **Research results.** None yet. The portfolio, simulation, correlation and
 other experiments can be run from the notebooks, but their outputs are on
@@ -322,8 +331,10 @@ decisions.
   repository containing the answer keys.
 - **No access control** on study data: it relies on supervised, in-person
   sessions on the researcher's own device.
-- **Accessibility.** Every mode has a table view and text labels, but the 3D
-  city remains difficult for screen-reader and keyboard-only users.
+- **Accessibility.** Every mode has a table view, and its city encoding is
+  also stated as text per company in the list view and tooltips, so colour is
+  never the only way to read it. Navigating the 3D city itself remains
+  difficult for screen-reader and keyboard-only users.
 
 ## 11. Lessons recorded during development
 
@@ -387,8 +398,8 @@ Prompts:*
 3. Run the real-data download on a personal computer, check it by hand, and
    repeat the portfolio, correlation and factor analyses on historical data.
    Then compare those results with the synthetic ones.
-4. Improve accessibility of the 3D view and move the remaining ~200 ms of
-   mode-switch computation off the main thread.
+4. Measure frame cost on real target devices, and make navigation of the 3D
+   city itself keyboard-accessible.
 
 ## 14. AI assistance statement
 

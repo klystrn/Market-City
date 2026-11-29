@@ -12,6 +12,12 @@ export interface CityEncoding {
   legend: { label: string; color: string }[];
   /** Companies emphasised; others are dimmed (null = all active). */
   matches: string[] | null;
+  /**
+   * The value behind each coloured building, as text, so the list view and
+   * tooltips can state it: colour is never the only way to read a mode.
+   */
+  values?: Record<string, string>;
+  valueLabel?: string;
   /** Optional base rings, e.g. portfolio weights; size in [0, 1]. */
   markers?: { ticker: string; size: number }[];
   note?: string;

@@ -77,8 +77,18 @@ export default function CyclesMode({
             : performanceColor(trailing[j]! * 100)),
     );
     const reg = series.regime[day];
+    const values: Record<string, string> = {};
+    fixture.securities.forEach(
+      (s, j) =>
+        (values[s.ticker] =
+          trailing[j] === null
+            ? "fewer than 21 days of history"
+            : `${(trailing[j]! * 100).toFixed(1)}% over 21 days`),
+    );
     onEncoding({
       mode: "cycles",
+      values,
+      valueLabel: `Trailing 21-day return to ${fixture.dates[day]}`,
       title: `${fixture.dates[day]} · trailing 21-day return${reg ? ` · ${regimeLabels[reg]}` : ""}`,
       colors,
       neutral: "#e4e1d6",

@@ -102,8 +102,17 @@ export default function SystemicRiskMode({
             ? sequentialColor(stress[i] / top)
             : "#dcdfd6";
     });
+    const values: Record<string, string> = {};
+    ids.forEach((id, i) => {
+      values[id] =
+        view === "cascade" && r.cascade.failed[i]
+          ? `failed in round ${r.cascade.failedRound[i]} · loss ${stress[i].toFixed(3)}`
+          : `${view === "cascade" ? "loss" : "stress"} ${stress[i].toFixed(3)}`;
+    });
     onEncoding({
       mode: "systemic-risk",
+      values,
+      valueLabel: "Modelled stress (synthetic network)",
       title:
         view === "linear"
           ? `Modelled stress · step ${shown} of ${steps}`

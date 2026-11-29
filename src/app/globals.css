@@ -3243,3 +3243,29 @@ button.landmark-role:focus-visible {
   font-size: 12px;
   color: var(--muted);
 }
+
+.list-encoding {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+}
+.list-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.list-value i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+}
+.tooltip-encoding {
+  font-size: 12px;
+  font-weight: 600;
+}

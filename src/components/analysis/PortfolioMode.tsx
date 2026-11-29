@@ -178,8 +178,14 @@ export default function PortfolioMode({
             ? sequentialColor(allocation.weights[i] / top)
             : "#d9ddd3"),
     );
+    const values: Record<string, string> = {};
+    allocation.tickers.forEach(
+      (t, i) => (values[t] = `${(allocation.weights[i] * 100).toFixed(1)}%`),
+    );
     onEncoding({
       mode: "portfolio",
+      values,
+      valueLabel: "Weight",
       title: `${allocation.label} weights`,
       colors,
       neutral: "#c9cec4",

@@ -64,6 +64,7 @@ python3 -I quant/make_notebooks.py --check      # regenerate and execute noteboo
 python3 -I quant/test_study_analysis.py         # study analysis on synthetic responses
 python3 -I quant/test_real_data.py              # offline parser checks
 python3 -I quant/real_data.py fetch             # optional: real history, local only
+python3 -I quant/value_model.py                 # business-case model (hypothetical inputs)
 node tests/e2e/study.e2e.mjs http://127.0.0.1:3000   # full study session in a browser
 npm run study:taskbank                          # regenerate docs/research/task_bank.md
 ```
@@ -71,6 +72,8 @@ npm run study:taskbank                          # regenerate docs/research/task_
 Python (`quant/requirements.txt`) is only for the reference implementation,
 notebooks, study analysis and optional downloads. Start with
 [docs/data-sourcing.md](docs/data-sourcing.md),
+[docs/business](docs/business/README.md) (stakeholders, journeys, data flow,
+feasibility, value model, backlog),
 [docs/repo-assessment.md](docs/repo-assessment.md), the decision records in
 [docs/decisions](docs/decisions), the theory and hand-worked examples in
 [docs/methodology](docs/methodology), and the

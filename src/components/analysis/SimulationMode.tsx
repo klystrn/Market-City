@@ -150,8 +150,14 @@ export default function SimulationMode({
     tickers.forEach(
       (t, i) => (colors[t] = performanceColor((row[i] - 1) * 100)),
     );
+    const values: Record<string, string> = {};
+    tickers.forEach(
+      (t, i) => (values[t] = `${((row[i] - 1) * 100).toFixed(1)}%`),
+    );
     onEncoding({
       mode: "simulation",
+      values,
+      valueLabel: `Simulated return, day ${shown}`,
       title: `${sc.label} · day ${shown} of ${horizon}`,
       colors,
       neutral: "#c9cec4",

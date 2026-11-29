@@ -134,6 +134,8 @@ export default function OptionsMode({
   useEffect(() => {
     onEncoding({
       mode: "options",
+      values: { [company.ticker]: "underlying being priced" },
+      valueLabel: "Options",
       title: `Pricing ${company.ticker} options`,
       colors: { [company.ticker]: "#257de0" },
       neutral: "#d9ddd3",

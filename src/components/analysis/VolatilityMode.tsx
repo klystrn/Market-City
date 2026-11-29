@@ -66,8 +66,18 @@ export default function VolatilityMode({
           ? MISSING
           : sequentialColor(scale === "percentile" ? ranks[j]! : v / 0.8);
     });
+    const values: Record<string, string> = {};
+    fixture.securities.forEach((s, j) => {
+      const v = today[j];
+      values[s.ticker] =
+        v === null
+          ? "insufficient history"
+          : `${(v * 100).toFixed(1)}% a year · ${Math.round(ranks[j]! * 100)}th percentile`;
+    });
     onEncoding({
       mode: "volatility",
+      values,
+      valueLabel: "Realised volatility",
       title: `${estimator === "rolling" ? `${window}-day` : "EWMA (λ = 0.94)"} realised volatility · ${fixture.dates[day]}`,
       colors,
       neutral: MISSING,

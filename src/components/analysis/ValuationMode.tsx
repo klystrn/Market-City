@@ -162,8 +162,15 @@ export default function ValuationMode({
       .filter((c) => unsupportedSectors.has(c.sector))
       .map((c) => c.ticker);
     for (const t of unsup) colors[t] = "#b9b3a6";
+    const values: Record<string, string> = {};
+    for (const t of unsup) values[t] = "unsupported sector";
+    for (const [t, v] of Object.entries(valued))
+      values[t] =
+        `model ${money(v.perShare)} · price ${v.premium >= 0 ? "+" : ""}${(v.premium * 100).toFixed(1)}% vs model`;
     onEncoding({
       mode: "valuation",
+      values,
+      valueLabel: "Simulated price vs your DCF value",
       title: Object.keys(valued).length
         ? `Simulated price vs hypothetical DCF value · ${Object.keys(valued).length} valued`
         : "No company valued yet",

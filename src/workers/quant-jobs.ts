@@ -15,7 +15,7 @@ import {
   type SimulationConfig,
 } from "@/quant/simulation";
 import { embed, type EmbedRequest } from "@/quant/correlation";
-import { ols } from "@/quant/factors";
+import { ols, rollingBetas } from "@/quant/factors";
 import type { Matrix, Vector } from "@/quant/linalg";
 
 export type QuantRequest =
@@ -30,7 +30,11 @@ export type QuantRequest =
       args: { returns: Matrix; weights: Vector; stress: [number, number] };
     }
   | { kind: "embed"; args: EmbedRequest }
-  | { kind: "betas"; args: { y: Vector[]; x: Vector[][] } };
+  | { kind: "betas"; args: { y: Vector[]; x: Vector[][] } }
+  | {
+      kind: "rolling-betas";
+      args: { y: Vector; x: Vector[]; window: number; step: number };
+    };
 
 export function runQuantJob(r: QuantRequest): unknown {
   switch (r.kind) {
@@ -59,6 +63,8 @@ export function runQuantJob(r: QuantRequest): unknown {
     }
     case "embed":
       return embed(r.args);
+    case "rolling-betas":
+      return rollingBetas(r.args.y, r.args.x, r.args.window, r.args.step);
     case "betas":
       return r.args.y.map((y, j) => {
         try {

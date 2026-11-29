@@ -2,44 +2,19 @@
 import { useEffect, useRef, useState } from "react";
 import { runQuantJob, type QuantRequest } from "@/workers/quant-jobs";
 
-let shared: Worker | null = null;
-let failed = false;
-let nextId = 1;
-const pending = new Map<
-  number,
-  (m: { ok: boolean; result?: unknown; error?: string }) => void
->();
+const workerUrl = () =>
+  `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/workers/quant.js`;
+let unavailable = false;
 
-function worker(): Worker | null {
-  if (failed || typeof Worker === "undefined") return null;
-  if (!shared) {
-    try {
-      shared = new Worker(
-        `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/workers/quant.js`,
-      );
-      shared.onmessage = (e) => {
-        pending.get(e.data.id)?.(e.data);
-        pending.delete(e.data.id);
-      };
-      shared.onerror = () => {
-        // Fall back to the main thread if the bundle is missing or fails.
-        failed = true;
-        shared = null;
-        for (const resolve of pending.values())
-          resolve({ ok: false, error: "worker-unavailable" });
-        pending.clear();
-      };
-    } catch {
-      failed = true;
-      return null;
-    }
-  }
-  return shared;
-}
+type Reply = { id: number; ok: boolean; result?: unknown; error?: string };
 
 /**
- * Run an engine job off the main thread. Returns the latest result for the
- * latest request; stale responses (from an earlier request) are discarded.
+ * Run an engine job off the main thread (spec §7: long requests are
+ * cancellable). Each hook owns its own worker, so a superseded job is
+ * cancelled by terminating that worker rather than left to finish, and a
+ * slow job in one panel never queues behind another's. Falls back to the
+ * main thread when workers or the bundle are unavailable.
+ *
  * `request` must be memoised by the caller; null skips the job.
  */
 export function useQuantJob<T>(request: QuantRequest | null): {
@@ -52,49 +27,75 @@ export function useQuantJob<T>(request: QuantRequest | null): {
     pending: boolean;
     error: string | null;
   }>({ result: null, pending: !!request, error: null });
-  const latest = useRef(0);
+  const worker = useRef<Worker | null>(null);
+  const busy = useRef<number | null>(null);
+  const nextId = useRef(1);
+
+  useEffect(
+    () => () => {
+      worker.current?.terminate();
+      worker.current = null;
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!request) return;
-    const id = nextId++;
-    latest.current = id;
+    const id = nextId.current++;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Mark the new request as pending while the worker computes.
     setState((s) => ({ ...s, pending: true }));
-    const finish = (m: { ok: boolean; result?: unknown; error?: string }) => {
-      if (latest.current !== id) return; // a newer request superseded this one
-      if (!m.ok && m.error === "worker-unavailable") {
-        try {
-          setState({
-            result: runQuantJob(request) as T,
-            pending: false,
-            error: null,
-          });
-        } catch (e) {
-          setState({
-            result: null,
-            pending: false,
-            error: (e as Error).message,
-          });
-        }
-        return;
+    const runHere = () => {
+      try {
+        setState({
+          result: runQuantJob(request) as T,
+          pending: false,
+          error: null,
+        });
+      } catch (e) {
+        setState({ result: null, pending: false, error: (e as Error).message });
       }
-      setState({
-        result: m.ok ? (m.result as T) : null,
-        pending: false,
-        error: m.ok ? null : (m.error ?? "failed"),
-      });
     };
-    const w = worker();
-    if (!w) {
-      const timer = setTimeout(
-        () => finish({ ok: false, error: "worker-unavailable" }),
-        0,
-      );
+    if (unavailable || typeof Worker === "undefined") {
+      const timer = setTimeout(runHere, 0);
       return () => clearTimeout(timer);
     }
-    pending.set(id, finish);
+    // Cancel a superseded job: its result could only be thrown away.
+    if (busy.current !== null && worker.current) {
+      worker.current.terminate();
+      worker.current = null;
+    }
+    if (!worker.current) {
+      try {
+        worker.current = new Worker(workerUrl());
+      } catch {
+        unavailable = true;
+        const timer = setTimeout(runHere, 0);
+        return () => clearTimeout(timer);
+      }
+    }
+    const w = worker.current;
+    let live = true;
+    w.onmessage = (e: MessageEvent<Reply>) => {
+      if (!live || e.data.id !== id) return;
+      busy.current = null;
+      setState({
+        result: e.data.ok ? (e.data.result as T) : null,
+        pending: false,
+        error: e.data.ok ? null : (e.data.error ?? "failed"),
+      });
+    };
+    w.onerror = () => {
+      // Missing or broken bundle: remember, and compute on the main thread.
+      unavailable = true;
+      busy.current = null;
+      worker.current?.terminate();
+      worker.current = null;
+      if (live) runHere();
+    };
+    busy.current = id;
     w.postMessage({ id, request });
     return () => {
-      pending.delete(id);
+      live = false;
     };
   }, [request]);
   return state;
