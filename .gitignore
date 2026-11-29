@@ -10,3 +10,9 @@ artifacts/
 
 # Generated from the owner music library by predev/prebuild
 public/music/
+
+# Downloaded research data: never commit or publish (provider terms)
+data/raw/
+
+# Built by npm run build:worker before dev and build
+public/workers/

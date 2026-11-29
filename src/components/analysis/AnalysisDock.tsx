@@ -9,6 +9,11 @@ import PortfolioMode, { type Allocation } from "./PortfolioMode";
 import SimulationMode from "./SimulationMode";
 import CorrelationMode from "./CorrelationMode";
 import VolatilityMode from "./VolatilityMode";
+import SystemicRiskMode from "./SystemicRiskMode";
+import FactorsMode from "./FactorsMode";
+import ValuationMode from "./ValuationMode";
+import OptionsMode from "./OptionsMode";
+import CyclesMode from "./CyclesMode";
 
 /**
  * One persistent city with interchangeable analytical modes (spec §1). The
@@ -185,11 +190,44 @@ export default function AnalysisDock({
               onSelect={onSelect}
               onEncoding={onEncoding}
             />
-          ) : (
+          ) : mode === "volatility" ? (
             <VolatilityMode
               fixture={fixture}
               selected={selected}
               onSelect={onSelect}
+              onEncoding={onEncoding}
+            />
+          ) : mode === "systemic-risk" ? (
+            <SystemicRiskMode
+              companies={companies}
+              selected={selected}
+              onSelect={onSelect}
+              onEncoding={onEncoding}
+            />
+          ) : mode === "factors" ? (
+            <FactorsMode
+              fixture={fixture}
+              selected={selected}
+              onSelect={onSelect}
+              onEncoding={onEncoding}
+            />
+          ) : mode === "valuation" ? (
+            <ValuationMode
+              companies={companies}
+              selected={selected}
+              onEncoding={onEncoding}
+            />
+          ) : mode === "options" ? (
+            <OptionsMode
+              fixture={fixture}
+              companies={companies}
+              selected={selected}
+              onEncoding={onEncoding}
+            />
+          ) : (
+            <CyclesMode
+              fixture={fixture}
+              reduced={reduced}
               onEncoding={onEncoding}
             />
           )}

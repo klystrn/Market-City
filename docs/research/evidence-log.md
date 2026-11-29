@@ -23,5 +23,5 @@ exists, and do not merge synthetic results with real ones.
 
 ## AI-assisted contributions
 Record what was generated with AI assistance and what you wrote or decided.
-Engines, tests, notebooks scaffolding and documentation in this repository
+Engines, tests, the study workspace, notebook scaffolding and documentation in this repository
 were drafted with Claude Code; interpretation and conclusions are yours.

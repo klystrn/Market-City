@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   estimateGbm,
-  intervalCoverage,
-  simulate,
+  type simulate,
+  type CoverageResult,
   type SimulationModel,
 } from "@/quant/simulation";
+import { useQuantJob } from "@/hooks/useQuantJob";
+import type { QuantRequest } from "@/workers/quant-jobs";
 import { selectColumns, type ResearchFixture } from "@/quant/fixture";
 import { performanceColor } from "@/domain/city";
 import type { CityEncoding } from "@/domain/encoding";
@@ -77,9 +79,10 @@ export default function SimulationMode({
       correlation,
     };
   }, [history, corr, zeroDrift, volScale]);
-  const out = useMemo(
-    () =>
-      simulate({
+  const simRequest = useMemo<QuantRequest>(
+    () => ({
+      kind: "simulate",
+      args: {
         model,
         tickers,
         weights,
@@ -90,7 +93,8 @@ export default function SimulationMode({
         history,
         datasetVersion: fixture.version,
         asOf: fixture.dates[T - 1],
-      }),
+      },
+    }),
     [
       model,
       tickers,
@@ -104,20 +108,20 @@ export default function SimulationMode({
       T,
     ],
   );
-  const coverage = useMemo(() => {
-    const all = selectColumns(fixture, tickers).returns;
-    const isStress = (d: number) =>
-      d >= fixture.truth.stressWindow[0] && d < fixture.truth.stressWindow[1];
-    return (["gbm", "bootstrap"] as const).map((m) =>
-      intervalCoverage(all, weights, {
-        model: m,
-        lookback: 126,
-        horizon: 10,
-        level: 0.9,
-        isStress,
-      }),
-    );
-  }, [fixture, tickers, weights]);
+  const simulated = useQuantJob<ReturnType<typeof simulate>>(simRequest);
+  const out = simulated.result ?? { warnings: [] as string[], results: null };
+  const coverageRequest = useMemo<QuantRequest>(
+    () => ({
+      kind: "coverage",
+      args: {
+        returns: selectColumns(fixture, tickers).returns,
+        weights,
+        stress: fixture.truth.stressWindow,
+      },
+    }),
+    [fixture, tickers, weights],
+  );
+  const coverage = useQuantJob<CoverageResult[]>(coverageRequest).result ?? [];
   const res = out.results;
   const shown = Math.min(step, horizon);
   useEffect(() => {
@@ -260,6 +264,11 @@ export default function SimulationMode({
           </>
         )}
       </div>
+      {simulated.pending && (
+        <p className="analysis-status" role="status">
+          Simulating…
+        </p>
+      )}
       <Warnings items={out.warnings} />
       <ViewTabs tab={tab} setTab={setTab} />
       {res && tab === "city" && (

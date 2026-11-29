@@ -706,3 +706,265 @@ export const pctFmt =
   (digits = 1) =>
   (v: number) =>
     `${(v * 100).toFixed(digits)}%`;
+
+/** True when text on this rgb()/hex colour should be white for contrast. */
+function isDark(c: string): boolean {
+  const m = c.match(/\d+/g);
+  const rgb = c.startsWith("#")
+    ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
+    : (m ?? []).slice(0, 3).map(Number);
+  const [r, g, b] = rgb.map((v) => v / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45;
+}
+
+/** Labelled value grid (sequential or diverging), for surfaces and sensitivities. */
+export function GridHeatmap({
+  title,
+  xLabels,
+  yLabels,
+  xTitle,
+  yTitle,
+  values,
+  format,
+  color,
+  highlight,
+}: {
+  title: string;
+  xLabels: string[];
+  yLabels: string[];
+  xTitle: string;
+  yTitle: string;
+  values: (number | null)[][];
+  format: (v: number) => string;
+  color: (v: number) => string;
+  highlight?: [number, number];
+}) {
+  const id = useId();
+  const [hover, setHover] = useState<[number, number] | null>(null);
+  const cw = Math.min(44, 300 / xLabels.length),
+    ch = 20,
+    left = 52,
+    top = 8;
+  const w = left + cw * xLabels.length + 4,
+    h = top + ch * yLabels.length + 34;
+  const showText = cw >= 34;
+  return (
+    <div className="viz">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        role="img"
+        aria-labelledby={id}
+        onMouseLeave={() => setHover(null)}
+      >
+        <title id={id}>{title}</title>
+        {values.map((row, i) =>
+          row.map((v, j) => (
+            <g key={`${i}-${j}`} onMouseEnter={() => setHover([i, j])}>
+              <rect
+                x={left + j * cw}
+                y={top + i * ch}
+                width={cw - 1}
+                height={ch - 1}
+                rx={2}
+                fill={v === null ? "var(--viz-grid)" : color(v)}
+                stroke={
+                  highlight && highlight[0] === i && highlight[1] === j
+                    ? "var(--viz-ink)"
+                    : "none"
+                }
+                strokeWidth={1.5}
+              />
+              {showText && (
+                <text
+                  className="viz-cell"
+                  style={
+                    v !== null && isDark(color(v))
+                      ? { fill: "#ffffff" }
+                      : undefined
+                  }
+                  x={left + j * cw + cw / 2}
+                  y={top + i * ch + ch * 0.66}
+                  textAnchor="middle"
+                >
+                  {v === null ? "—" : format(v)}
+                </text>
+              )}
+            </g>
+          )),
+        )}
+        {yLabels.map((l, i) => (
+          <text
+            key={l + i}
+            className="viz-tick"
+            x={left - 4}
+            y={top + i * ch + ch * 0.66}
+            textAnchor="end"
+          >
+            {l}
+          </text>
+        ))}
+        {xLabels.map((l, j) => (
+          <text
+            key={l + j}
+            className="viz-tick"
+            x={left + j * cw + cw / 2}
+            y={top + yLabels.length * ch + 11}
+            textAnchor="middle"
+          >
+            {l}
+          </text>
+        ))}
+        <text
+          className="viz-label"
+          x={left + (cw * xLabels.length) / 2}
+          y={h - 4}
+          textAnchor="middle"
+        >
+          {xTitle}
+        </text>
+        <text
+          className="viz-label"
+          transform={`translate(10 ${top + (ch * yLabels.length) / 2}) rotate(-90)`}
+          textAnchor="middle"
+        >
+          {yTitle}
+        </text>
+      </svg>
+      {hover && (
+        <div className="viz-tip" role="status">
+          <b>
+            {yTitle} {yLabels[hover[0]]} · {xTitle} {xLabels[hover[1]]}
+          </b>
+          <span>
+            {values[hover[0]][hover[1]] === null
+              ? "not defined"
+              : format(values[hover[0]][hover[1]]!)}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Directed network on a circle, nodes grouped by sector; edge width ∝ weight. */
+export function NetworkDiagram({
+  title,
+  nodes,
+  edges,
+  onNode,
+}: {
+  title: string;
+  nodes: {
+    id: string;
+    group: string;
+    color: string;
+    ring?: boolean;
+    detail: string;
+  }[];
+  edges: { from: number; to: number; weight: number }[];
+  onNode?: (id: string) => void;
+}) {
+  const id = useId();
+  const [hover, setHover] = useState<number | null>(null);
+  const size = 300,
+    c = size / 2,
+    R = 118;
+  const order = nodes
+    .map((_, i) => i)
+    .sort((a, b) => nodes[a].group.localeCompare(nodes[b].group) || a - b);
+  const pos = new Array<[number, number]>(nodes.length);
+  order.forEach((i, k) => {
+    const a = (2 * Math.PI * k) / nodes.length - Math.PI / 2;
+    pos[i] = [c + R * Math.cos(a), c + R * Math.sin(a)];
+  });
+  const maxW = Math.max(1e-9, ...edges.map((e) => e.weight));
+  return (
+    <div className="viz">
+      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-labelledby={id}>
+        <title id={id}>{title}</title>
+        <defs>
+          <marker
+            id={`${id}-arrow`}
+            viewBox="0 0 6 6"
+            refX="5"
+            refY="3"
+            markerWidth="5"
+            markerHeight="5"
+            orient="auto"
+          >
+            <path d="M0,0L6,3L0,6Z" fill="var(--viz-muted)" />
+          </marker>
+        </defs>
+        {edges.map((e, k) => {
+          const [x1, y1] = pos[e.from],
+            [x2, y2] = pos[e.to];
+          const active = hover === null || hover === e.from || hover === e.to;
+          return (
+            <line
+              key={k}
+              x1={x1}
+              y1={y1}
+              x2={x2 - (x2 - x1) * 0.04}
+              y2={y2 - (y2 - y1) * 0.04}
+              stroke="var(--viz-muted)"
+              strokeWidth={0.4 + (1.8 * e.weight) / maxW}
+              opacity={active ? 0.55 : 0.08}
+              markerEnd={`url(#${id}-arrow)`}
+            />
+          );
+        })}
+        {nodes.map((n, i) => (
+          <g
+            key={n.id}
+            className={onNode ? "viz-hit" : undefined}
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
+            onClick={onNode && (() => onNode(n.id))}
+          >
+            <circle cx={pos[i][0]} cy={pos[i][1]} r={9} fill="transparent" />
+            <circle
+              cx={pos[i][0]}
+              cy={pos[i][1]}
+              r={5.5}
+              fill={n.color}
+              stroke={n.ring ? "var(--viz-ink)" : "var(--viz-surface)"}
+              strokeWidth={n.ring ? 2 : 1.5}
+            />
+          </g>
+        ))}
+      </svg>
+      {hover !== null && (
+        <div className="viz-tip" role="status">
+          <b>{nodes[hover].id}</b>
+          <span>{nodes[hover].detail}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Diverging colour around a centre value with a neutral midpoint. */
+export function divergingAround(
+  v: number,
+  centre: number,
+  span: number,
+  dark = false,
+  poles: "blue-red" | "blue-orange" = "blue-red",
+): string {
+  const t = Math.max(-1, Math.min(1, (v - centre) / span));
+  const mid = dark ? [56, 56, 56] : [232, 232, 228];
+  const pos = dark ? [51, 140, 237] : [23, 87, 172];
+  const neg =
+    poles === "blue-orange"
+      ? dark
+        ? [231, 102, 36]
+        : [196, 90, 20]
+      : dark
+        ? [235, 98, 99]
+        : [196, 42, 46];
+  const end = t >= 0 ? pos : neg;
+  const a = Math.abs(t);
+  return `rgb(${mid.map((m, i) => Math.round(m + (end[i] - m) * a)).join(",")})`;
+}
+
+export { sequentialColor as sequentialFromBlue } from "@/domain/encoding";

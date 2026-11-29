@@ -27,35 +27,54 @@ The production build is a static Next.js export in `out/`. `preview` serves a ro
 
 ## Analytical modes (research laboratory)
 
-The **Mode** switcher at the upper left turns the same city into an analytical
-instrument (Development Specification v2). Four modes are built; the other six
-are listed as planned and show nothing they cannot back up.
+The **Mode** switcher at the upper left turns the same city into one of ten
+analytical instruments (Development Specification v2). Every mode has **City &
+charts**, **Table** and **Method** views of one result envelope, labels its data
+kind as text, and never changes building height.
 
-| Mode | Decision task | City encoding | Conventional view |
-|---|---|---|---|
-| Live market | Sector concentration, largest movers | Height = log market cap, colour = daily move | Market list |
-| Portfolio | Choose an allocation under weight and risk constraints | Holdings lit by weight, base rings | Weights and walk-forward tables |
-| Simulation | Compare probability of loss across scenarios | One sampled joint path's cumulative return, playable | Percentile and coverage tables |
-| Correlation | Find cross-sector pairs with similar returns | Statistical clusters; selection lights closest partners | Pair tables and heatmap |
-| Volatility | Compare risk over a consistent period | Volatility percentile, single-hue ramp | Ranked and sector tables |
+| Mode | Decision task | City encoding |
+|---|---|---|
+| Live market | Sector concentration, largest movers | Height = log market cap, colour = daily move |
+| Portfolio | Choose an allocation under weight and risk constraints | Holdings lit by weight, base rings |
+| Simulation | Compare probability of loss across scenarios | One sampled joint path's return, playable |
+| Correlation | Find cross-sector pairs with similar returns | Statistical clusters; selection lights closest partners |
+| Volatility | Compare risk over a consistent period | Volatility percentile, single-hue ramp |
+| Systemic risk | Find exposed nodes under a hypothetical shock | Modelled stress; failed nodes |
+| Market factors | Compare factor sensitivities with uncertainty | Signed beta (blue/orange) |
+| Valuation | Find the assumptions driving value | Simulated price vs your hypothetical DCF value |
+| Options | Compare prices across inputs and methods | Underlying highlighted; surface in the panel |
+| Market cycles | Compare periods without hindsight | Trailing 21-day return, with real-time regime |
 
-Every mode has **City & charts**, **Table** and **Method** views of one result
-envelope, states its data kind as text, and never changes building height.
 Modes run on a deterministic, labelled **synthetic** factor-model dataset,
-never on quotes. Nothing in them is market data, a forecast or a
-recommendation.
+synthetic networks or your own hypothetical inputs, never on quotes. Nothing in
+them is market data, a forecast or a recommendation. Slow engines run in a Web
+Worker bundled by esbuild (`npm run build:worker`, run automatically before
+`dev` and `build`).
+
+### Decision study (`/study`)
+A researcher console and participant flow for the §10 crossover study: consent,
+practice in both interfaces, twelve timed tasks with confidence, NASA-TLX, SUS,
+debrief and withdrawal. Records stay on the researcher's device until exported
+as de-identified CSV (ADR 0005). Not yet piloted; no participants. Protocol:
+[docs/research/study_protocol.md](docs/research/study_protocol.md).
 
 ```sh
-npm run crosscheck   # re-export the fixture slice and rerun the Python reference
-python3 -I quant/make_notebooks.py --check   # regenerate and execute notebooks
+npm run crosscheck                              # fixture slice + Python reference
+python3 -I quant/make_notebooks.py --check      # regenerate and execute notebooks
+python3 -I quant/test_study_analysis.py         # study analysis on synthetic responses
+python3 -I quant/test_real_data.py              # offline parser checks
+python3 -I quant/real_data.py fetch             # optional: real history, local only
+node tests/e2e/study.e2e.mjs http://127.0.0.1:3000   # full study session in a browser
+npm run study:taskbank                          # regenerate docs/research/task_bank.md
 ```
 
-Python (`quant/requirements.txt`) is only needed for the reference
-implementation and notebooks; building and testing the site does not need it.
-Start with [docs/repo-assessment.md](docs/repo-assessment.md), the decision
-records in [docs/decisions](docs/decisions), the theory and hand-worked
-examples in [docs/methodology](docs/methodology), and
-[docs/research/traceability.md](docs/research/traceability.md).
+Python (`quant/requirements.txt`) is only for the reference implementation,
+notebooks, study analysis and optional downloads. Start with
+[docs/data-sourcing.md](docs/data-sourcing.md),
+[docs/repo-assessment.md](docs/repo-assessment.md), the decision records in
+[docs/decisions](docs/decisions), the theory and hand-worked examples in
+[docs/methodology](docs/methodology), and the
+[project report](docs/research/project-report.md).
 
 ## Choose your city
 
@@ -171,7 +190,10 @@ src/data/layouts/  Generated plot fixtures — run `npm run bake:layouts` to reb
 src/services/      Commands, replaceable providers, validation, audio and bulletins
 src/quant/         Analytical engines: portfolio, simulation, correlation, volatility, fixture
 src/modes/         Registry of the ten analytical modes and their decision tasks
+src/study/         Study task bank, assignment, sessions, scoring and export
+src/workers/       Web Worker for the slow engines (bundled to public/workers)
 src/components/analysis/  Mode panels, SVG charts and the mode switcher
+src/components/study/     Study researcher console, participant flow and both task interfaces
 scripts/           Credential-bearing refresh execution (never browser code)
 tests/             Domain, layout, city, provider and numerical checks
 quant/             Independent Python reference implementation and notebook generator

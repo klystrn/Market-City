@@ -91,7 +91,7 @@ export const modes: ModeDefinition[] = [
     id: "systemic-risk",
     name: "Systemic risk",
     priority: "P2",
-    status: "planned",
+    status: "available",
     question:
       "How does network structure influence the spread of modelled stress?",
     decisionTask:
@@ -103,7 +103,7 @@ export const modes: ModeDefinition[] = [
     id: "valuation",
     name: "Valuation",
     priority: "P2",
-    status: "planned",
+    status: "available",
     question:
       "How sensitive is intrinsic value to cash-flow and discount-rate assumptions?",
     decisionTask: "Identify assumptions driving valuation dispersion.",
@@ -114,7 +114,7 @@ export const modes: ModeDefinition[] = [
     id: "factors",
     name: "Market factors",
     priority: "P2",
-    status: "planned",
+    status: "available",
     question: "How much return variation do common factors explain?",
     decisionTask: "Compare firms' estimated factor sensitivities.",
     comparator: "Regression summary and coefficient plot",
@@ -124,7 +124,7 @@ export const modes: ModeDefinition[] = [
     id: "options",
     name: "Options",
     priority: "P3",
-    status: "planned",
+    status: "available",
     question: "How do analytic and numerical option prices compare?",
     decisionTask: "Compare theoretical prices under changing inputs.",
     comparator: "Pricing table and surface chart",
@@ -134,7 +134,7 @@ export const modes: ModeDefinition[] = [
     id: "cycles",
     name: "Market cycles",
     priority: "P2",
-    status: "planned",
+    status: "available",
     question:
       "How do structure, volatility and correlations change across regimes?",
     decisionTask: "Compare historical periods without future information.",

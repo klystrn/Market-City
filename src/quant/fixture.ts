@@ -43,6 +43,16 @@ export interface ResearchFixture {
   returns: Matrix;
   /** (T+1)×N total-return index levels starting at 100. */
   levels: Matrix;
+  /**
+   * The generating factor return series (daily, decimal). Published so the
+   * factor-regression mode can be checked against known betas; a real
+   * dataset would supply observed factor returns instead.
+   */
+  factors: {
+    market: number[];
+    theme: number[];
+    sectors: Record<string, number[]>;
+  };
   truth: {
     drift: number[];
     marketBeta: number[];
@@ -175,6 +185,11 @@ export function createResearchFixture(
     })),
     returns,
     levels,
+    factors: {
+      market,
+      theme,
+      sectors: Object.fromEntries(sectorSeries),
+    },
     truth,
   };
 }

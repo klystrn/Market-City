@@ -105,6 +105,58 @@ def main() -> int:
     levels = np.concatenate([[1.0], np.cumprod(1.0 + returns[:, 0])])
     drawdown = levels / np.maximum.accumulate(levels) - 1.0
 
+    # --- Factor regression (statsmodels OLS, classical and HC1) ---
+    import statsmodels.api as sm
+    from scipy.stats import norm
+
+    f = data["factors"]
+    sec0 = data["sectors"][0]
+    X = sm.add_constant(np.column_stack([f["market"], f["sectors"][sec0], f["theme"]]))
+    fit = sm.OLS(returns[:, 0], X).fit()
+    fit_hc1 = sm.OLS(returns[:, 0], X).fit(cov_type="HC1")
+    from statsmodels.stats.stattools import durbin_watson
+
+    # --- Options (closed form with SciPy's normal CDF) ---
+    def bsm(o):
+        S, K, T, r, q, v = o["spot"], o["strike"], o["expiry"], o["rate"], o["dividend"], o["vol"]
+        d1 = (np.log(S / K) + (r - q + 0.5 * v * v) * T) / (v * np.sqrt(T))
+        d2 = d1 - v * np.sqrt(T)
+        if o["type"] == "call":
+            price = S * np.exp(-q * T) * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d2)
+            delta = np.exp(-q * T) * norm.cdf(d1)
+        else:
+            price = K * np.exp(-r * T) * norm.cdf(-d2) - S * np.exp(-q * T) * norm.cdf(-d1)
+            delta = -np.exp(-q * T) * norm.cdf(-d1)
+        gamma = np.exp(-q * T) * norm.pdf(d1) / (S * v * np.sqrt(T))
+        vega = S * np.exp(-q * T) * norm.pdf(d1) * np.sqrt(T) / 100
+        return {"price": float(price), "delta": float(delta), "gamma": float(gamma), "vega": float(vega)}
+
+    # --- DCF written out independently ---
+    d = data["dcf"]
+    rev, pv, fcffs = d["revenue"], 0.0, []
+    for year in range(1, d["years"] + 1):
+        new = rev * (1 + d["growth"])
+        fcff = new * d["ebitMargin"] * (1 - d["taxRate"]) + new * d["daPct"] - new * d["capexPct"] - d["nwcPct"] * (new - rev)
+        pv += fcff / (1 + d["wacc"]) ** year
+        fcffs.append(fcff)
+        rev = new
+    tv = fcffs[-1] * (1 + d["terminalGrowth"]) / (d["wacc"] - d["terminalGrowth"])
+    ev = pv + tv / (1 + d["wacc"]) ** d["years"]
+
+    # --- Network steady state and spectral radius ---
+    net = data["network"]
+    A = net["alpha"] * np.asarray(net["w"])
+    steady = np.linalg.solve(np.eye(len(A)) - A, np.asarray(net["shock"]))
+    radius = float(max(abs(np.linalg.eigvals(A))))
+
+    # --- Equal-weight average correlation over the last 63 days ---
+    last = returns[-63:]
+    C = np.corrcoef(last, rowvar=False)
+    sd = last.std(axis=0, ddof=1)
+    iu = ~np.eye(C.shape[0], dtype=bool)
+    weights = np.outer(sd, sd)[iu]
+    avg_corr = float((C[iu] * weights).sum() / weights.sum())
+
     out = {
         "generated_by": "quant/reference.py",
         "versions": {
@@ -113,6 +165,7 @@ def main() -> int:
             "scipy": scipy.__version__,
             "pandas": pd.__version__,
             "scikit-learn": sklearn.__version__,
+            "statsmodels": __import__("statsmodels").__version__,
         },
         "dataset_version": data["dataset_version"],
         "data_kind": "synthetic",
@@ -136,6 +189,21 @@ def main() -> int:
         "rolling_vol_first_asset": [None if np.isnan(x) else float(x) for x in rolling],
         "ewma_vol_first_asset": ewma,
         "drawdown_first_asset": drawdown.tolist(),
+        "factors_first_asset": {
+            "sector": sec0,
+            "coef": fit.params.tolist(),
+            "se": fit.bse.tolist(),
+            "se_hc1": fit_hc1.bse.tolist(),
+            "pvalues": fit.pvalues.tolist(),
+            "ci95": fit.conf_int(0.05).tolist(),
+            "r2": float(fit.rsquared),
+            "adj_r2": float(fit.rsquared_adj),
+            "durbin_watson": float(durbin_watson(fit.resid)),
+        },
+        "options": [bsm(o) for o in data["options"]],
+        "dcf": {"enterprise_value": float(ev), "per_share": float((ev - d["debt"] + d["cash"]) / d["shares"])},
+        "network": {"steady_state": steady.tolist(), "spectral_radius": radius},
+        "average_correlation_last_63": avg_corr,
     }
     target_path = ROOT / "data/fixtures/crosscheck-reference.json"
     target_path.write_text(json.dumps(out) + "\n")

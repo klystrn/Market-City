@@ -11,11 +11,13 @@
     "test": "tsx --test tests/*.test.ts",
     "refresh:data": "tsx scripts/refresh-data.ts",
     "music:sync": "tsx scripts/sync-music.ts",
-    "predev": "npm run music:sync",
-    "prebuild": "npm run music:sync",
+    "predev": "npm run music:sync && npm run build:worker",
+    "prebuild": "npm run music:sync && npm run build:worker",
     "bake:layouts": "tsx scripts/bake-layouts.ts",
     "export:fixture": "tsx scripts/export-fixture.ts",
-    "crosscheck": "tsx scripts/export-fixture.ts && python3 -I quant/reference.py"
+    "crosscheck": "tsx scripts/export-fixture.ts && python3 -I quant/reference.py",
+    "study:taskbank": "tsx scripts/study-task-bank.ts",
+    "build:worker": "esbuild src/workers/quant.worker.ts --bundle --format=iife --minify --target=es2022 --outfile=public/workers/quant.js --log-level=warning"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.0",
@@ -31,6 +33,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.183.0",
+    "esbuild": "0.28.2",
     "eslint": "^9.39.0",
     "eslint-config-next": "^16.1.6",
     "prettier": "^3.9.6",

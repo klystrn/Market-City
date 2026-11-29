@@ -128,3 +128,51 @@ test("rolling volatility, EWMA and drawdown agree with pandas", () => {
   for (const r of first) levels.push(levels.at(-1)! * (1 + r));
   assert.ok(maxAbs(drawdownSeries(levels), ref.drawdown_first_asset) < 1e-12);
 });
+
+test("factor regression agrees with statsmodels OLS", async () => {
+  const { ols } = await import("../src/quant/factors");
+  const f = input.factors;
+  const ref2 = ref.factors_first_asset;
+  const y = input.returns.map((row: number[]) => row[0]);
+  const x = [f.market, f.sectors[ref2.sector], f.theme];
+  const r = ols(y, x, ["MKT", "SEC", "THEME"]);
+  assert.ok(maxAbs(r.coef, ref2.coef) < 1e-12);
+  assert.ok(maxAbs(r.se, ref2.se) < 1e-12);
+  assert.ok(maxAbs(r.p, ref2.pvalues) < 1e-9);
+  assert.ok(
+    maxAbs(
+      r.ciLow,
+      ref2.ci95.map((c: number[]) => c[0]),
+    ) < 1e-9,
+  );
+  assert.ok(Math.abs(r.rSquared - ref2.r2) < 1e-12);
+  assert.ok(Math.abs(r.adjRSquared - ref2.adj_r2) < 1e-12);
+  assert.ok(Math.abs(r.durbinWatson - ref2.durbin_watson) < 1e-12);
+  const hc = ols(y, x, ["MKT", "SEC", "THEME"], { covariance: "hc1" });
+  assert.ok(maxAbs(hc.se, ref2.se_hc1) < 1e-12);
+});
+
+test("options, DCF, network and average correlation agree with NumPy/SciPy", async () => {
+  const { blackScholes } = await import("../src/quant/options");
+  const { dcf } = await import("../src/quant/valuation");
+  const { linearPropagation } = await import("../src/quant/network");
+  const { averageCorrelation } = await import("../src/quant/cycles");
+  input.options.forEach((o: Parameters<typeof blackScholes>[0], i: number) => {
+    const g = blackScholes(o);
+    for (const k of ["price", "delta", "gamma", "vega"] as const)
+      assert.ok(Math.abs(g[k] - ref.options[i][k]) < 1e-12, `${k} option ${i}`);
+  });
+  const v = dcf(input.dcf);
+  assert.ok(Math.abs(v.enterpriseValue - ref.dcf.enterprise_value) < 1e-10);
+  assert.ok(Math.abs(v.perShare - ref.dcf.per_share) < 1e-10);
+  const n = linearPropagation(
+    input.network.w,
+    input.network.shock,
+    input.network.alpha,
+    1,
+  );
+  assert.ok(maxAbs(n.steadyState!, ref.network.steady_state) < 1e-12);
+  assert.ok(Math.abs(n.spectralRadius - ref.network.spectral_radius) < 1e-9);
+  const avg = averageCorrelation(input.returns, 63).at(-1)!;
+  assert.ok(Math.abs(avg - ref.average_correlation_last_63) < 1e-12);
+});

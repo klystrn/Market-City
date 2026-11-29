@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { embed, type EmbedResults, type Linkage } from "@/quant/correlation";
+import {
+  type embed,
+  type EmbedResults,
+  type Linkage,
+} from "@/quant/correlation";
 import type { ResearchFixture } from "@/quant/fixture";
+import { useQuantJob } from "@/hooks/useQuantJob";
+import type { QuantRequest } from "@/workers/quant-jobs";
 import { CATEGORICAL, type CityEncoding } from "@/domain/encoding";
 import { sectorIdentities } from "@/domain/sectors";
 import { Heatmap, Legend, ScatterChart } from "./charts";
@@ -75,9 +81,11 @@ export default function CorrelationMode({
     () => fixture.securities.map((s) => s.sector),
     [fixture],
   );
-  const baseline = useMemo(
-    () =>
-      embed({
+  type Embedded = ReturnType<typeof embed>;
+  const baselineRequest = useMemo<QuantRequest>(
+    () => ({
+      kind: "embed",
+      args: {
         tickers,
         sectors,
         returns: fixture.returns,
@@ -87,24 +95,42 @@ export default function CorrelationMode({
         datasetVersion: fixture.version,
         dataKind: "synthetic",
         asOf: fixture.dates[T - 1],
-      }),
+      },
+    }),
     [tickers, sectors, fixture, T, clusters, linkage],
   );
-  const out = useMemo(() => {
-    if (windowId === "recent") return baseline;
-    return embed({
-      tickers,
-      sectors,
-      returns: fixture.returns,
-      window: range,
-      clusters,
-      linkage,
-      reference: baseline.results?.coords,
-      datasetVersion: fixture.version,
-      dataKind: "synthetic",
-      asOf: fixture.dates[range[1] - 1],
-    });
-  }, [windowId, baseline, tickers, sectors, fixture, range, clusters, linkage]);
+  const baselineJob = useQuantJob<Embedded>(baselineRequest);
+  const baseline = baselineJob.result;
+  // Other windows are aligned (Procrustes) onto the baseline layout, so they
+  // wait for it.
+  const windowRequest = useMemo<QuantRequest | null>(
+    () =>
+      windowId === "recent" || !baseline
+        ? null
+        : {
+            kind: "embed",
+            args: {
+              tickers,
+              sectors,
+              returns: fixture.returns,
+              window: range,
+              clusters,
+              linkage,
+              reference: baseline.results?.coords,
+              datasetVersion: fixture.version,
+              dataKind: "synthetic",
+              asOf: fixture.dates[range[1] - 1],
+            },
+          },
+    [windowId, baseline, tickers, sectors, fixture, range, clusters, linkage],
+  );
+  const windowJob = useQuantJob<Embedded>(windowRequest);
+  const computing =
+    baselineJob.pending || (windowId !== "recent" && windowJob.pending);
+  const out = (windowId === "recent" ? baseline : windowJob.result) ?? {
+    warnings: [] as string[],
+    results: null,
+  };
   const r: EmbedResults | null = out.results;
   const index = useMemo(
     () => new Map(r?.tickers.map((t, i) => [t, i]) ?? []),
@@ -219,6 +245,11 @@ export default function CorrelationMode({
           />
         </Field>
       </div>
+      {computing && (
+        <p className="analysis-status" role="status">
+          Computing…
+        </p>
+      )}
       <Warnings items={out.warnings} />
       <ViewTabs tab={tab} setTab={setTab} />
       {r && tab === "city" && (

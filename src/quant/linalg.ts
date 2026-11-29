@@ -154,3 +154,67 @@ export function repairCorrelation(c: Matrix, floor = 1e-8): Matrix {
     row.map((x, j) => (i === j ? 1 : x / (d[i] * d[j]))),
   );
 }
+
+/**
+ * Solve A x = b by Gaussian elimination with partial pivoting. Returns null
+ * when A is singular to working precision.
+ */
+export function solve(a: Matrix, b: Vector): Vector | null {
+  const n = a.length;
+  const m = a.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++)
+      if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+    if (Math.abs(m[p][c]) < 1e-14) return null;
+    [m[c], m[p]] = [m[p], m[c]];
+    for (let r = c + 1; r < n; r++) {
+      const f = m[r][c] / m[c][c];
+      if (f === 0) continue;
+      for (let k = c; k <= n; k++) m[r][k] -= f * m[c][k];
+    }
+  }
+  const x = new Array<number>(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let s = m[r][n];
+    for (let k = r + 1; k < n; k++) s -= m[r][k] * x[k];
+    x[r] = s / m[r][r];
+  }
+  return x;
+}
+
+/** Inverse by solving against each unit vector; null when singular. */
+export function inverse(a: Matrix): Matrix | null {
+  const cols: Vector[] = [];
+  for (let j = 0; j < a.length; j++) {
+    const x = solve(
+      a,
+      a.map((_, i) => (i === j ? 1 : 0)),
+    );
+    if (!x) return null;
+    cols.push(x);
+  }
+  return transpose(cols);
+}
+
+/**
+ * Spectral radius of a non-negative square matrix by power iteration
+ * (Perron–Frobenius: the dominant eigenvalue is real and non-negative).
+ */
+export function spectralRadius(a: Matrix, iterations = 2000): number {
+  const n = a.length;
+  if (!n) return 0;
+  let x = new Array<number>(n).fill(1 / n);
+  let estimate = 0;
+  for (let k = 0; k < iterations; k++) {
+    // Shift by the identity so periodic (e.g. cyclic) matrices converge.
+    const y = matvec(a, x).map((v, i) => v + x[i]);
+    const norm = Math.max(...y.map(Math.abs));
+    if (norm === 0) return 0;
+    const next = norm - 1;
+    x = y.map((v) => v / norm);
+    if (Math.abs(next - estimate) < 1e-13) return Math.max(0, next);
+    estimate = next;
+  }
+  return Math.max(0, estimate);
+}

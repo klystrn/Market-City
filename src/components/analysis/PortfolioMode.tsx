@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { useQuantJob } from "@/hooks/useQuantJob";
+import type { QuantRequest } from "@/workers/quant-jobs";
 import {
-  backtest,
-  optimise,
+  type backtest,
+  type optimise,
   portfolioStats,
   type CovarianceMethod,
   type Strategy,
@@ -66,9 +68,12 @@ export default function PortfolioMode({
     () => selectColumns(fixture, universe),
     [fixture, universe],
   );
-  const result = useMemo(
-    () =>
-      optimise({
+  // The optimiser and backtest run in a Web Worker (useQuantJob), so
+  // controls stay responsive; the 20-asset backtest takes seconds.
+  const optimiseRequest = useMemo<QuantRequest>(
+    () => ({
+      kind: "optimise",
+      args: {
         tickers: universe,
         returns: data.returns.slice(T - windowDays),
         bounds: { lo: 0, hi: maxWeight },
@@ -77,9 +82,16 @@ export default function PortfolioMode({
         datasetVersion: fixture.version,
         dataKind: "synthetic",
         asOf: fixture.dates[T - 1],
-      }),
+      },
+    }),
     [data, universe, windowDays, maxWeight, rf, covariance, fixture, T],
   );
+  const optimised = useQuantJob<ReturnType<typeof optimise>>(optimiseRequest);
+  const result = optimised.result ?? {
+    warnings: [] as string[],
+    valid: true,
+    results: null,
+  };
   const caps = useMemo(
     () =>
       universe.map(
@@ -87,12 +99,12 @@ export default function PortfolioMode({
       ),
     [universe, companies],
   );
-  const tested = useMemo(() => {
-    if (!result.valid) return null;
-    try {
-      return backtest(
-        data.returns,
-        {
+  const backtestRequest = useMemo<QuantRequest>(
+    () => ({
+      kind: "backtest",
+      args: {
+        returns: data.returns,
+        config: {
           lookback: 252,
           rebalanceEvery: rebalance,
           costBps,
@@ -101,12 +113,16 @@ export default function PortfolioMode({
           covariance,
           capWeights: caps,
         },
-        ["equal", "min-variance", "max-sharpe", "cap-weighted"],
-      );
-    } catch {
-      return null;
-    }
-  }, [result.valid, data, rebalance, costBps, maxWeight, rf, covariance, caps]);
+        strategies: ["equal", "min-variance", "max-sharpe", "cap-weighted"],
+      },
+    }),
+    [data, rebalance, costBps, maxWeight, rf, covariance, caps],
+  );
+  const backtested = useQuantJob<ReturnType<typeof backtest> | null>(
+    result.valid ? backtestRequest : null,
+  );
+  const tested = result.valid ? backtested.result : null;
+  const computing = optimised.pending || backtested.pending;
   const r = result.results;
   const allocation: Allocation | null = useMemo(() => {
     if (!r) return null;
@@ -289,6 +305,11 @@ export default function PortfolioMode({
           </select>
         </Field>
       </div>
+      {computing && (
+        <p className="analysis-status" role="status">
+          Computing…
+        </p>
+      )}
       <Warnings items={result.warnings} />
       <ViewTabs tab={tab} setTab={setTab} />
       {r && tab === "city" && (

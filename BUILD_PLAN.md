@@ -406,12 +406,20 @@ the study workspace are not started.
 - [x] Volatility: rolling, EWMA, drawdown, percentile city encoding
 - [x] Hand-checked numerical tests and independent NumPy/SciPy/scikit-learn cross-check
 - [x] Four executable research notebooks with interpretation left to the researcher
-- [ ] Systemic risk, valuation, market factors, options, market cycles
-- [ ] Study workspace (§10): protocol, task bank, consent flow, instrumentation, analysis notebook
-- [ ] Real historical data: needs a licensed adapter; none selected
+- [x] Systemic risk, valuation, market factors, options, market cycles (second pass, below)
+- [x] Study workspace (§10): protocol, task bank, consent flow, instrumentation, analysis notebook
+- [x] Optional real historical data path (local, git-ignored; ADR 0006); live download not run in the sandbox
 
 ### Validation
 92 `node:test` tests pass (lint and types clean); the static export builds. Solver agreement with SciPy SLSQP:
 minimum-variance weights within 1.4e−8, maximum-Sharpe within 4.2e−9.
 Browser check of every mode at desktop and phone width with no console
 errors and no horizontal overflow.
+
+### Second pass: all ten modes, the study and real data (owner: "do everything")
+- **P2/P3 engines.** Systemic risk (linear and threshold propagation on synthetic networks), market factors (OLS with classical/HC1 errors, rolling and out-of-sample), valuation (FCFF DCF with sensitivity, scenarios and Monte Carlo with reported rejections), options (BSM and Greeks, CRR European/American, antithetic Monte Carlo, implied volatility) and market cycles (equal-weight index, real-time vs retrospective regimes, O(n) average correlation). Cross-checked against statsmodels, SciPy and NumPy.
+- **Study workspace** at `/study` (ADR 0005): researcher console, consent, practice in both interfaces, counterbalanced permuted-block assignment, timed tasks with confidence, NASA-TLX, SUS, debrief, withdrawal, quality checks and de-identified export. Answer keys are computed and independently re-derived. Python analysis with paired bootstrap and sign-flip test, tested on synthetic responses. Known task-design issues are recorded in the protocol for the pilot.
+- **Real data** (ADR 0006): `quant/real_data.py` for Stooq, FRED and the Kenneth French library, local and git-ignored, with a provenance manifest; offline parser tests. The sandbox blocks those hosts, so the live download is untested.
+- **Web Worker**: measured first (2.1 s worst backtest, 0.9 s 20-asset optimiser, 0.5 s bulk betas), then moved those jobs off the main thread via an esbuild-bundled worker, because Turbopack's static export does not compile module workers.
+- **Not done, deliberately:** moving buildings off their plots in Correlation mode (ADR 0004).
+- **Errors caught and corrected during the pass:** an unbiasedness claim about CAPM betas (omitted *independent* factors do not bias them); two test expectations (a no-op assertion and a Monte Carlo spread too narrow to produce rejections); a chart mixing volatility and correlation on one axis.

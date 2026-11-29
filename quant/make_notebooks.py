@@ -178,6 +178,12 @@ print("lag-1 autocorrelation of squared returns:", round(lag1, 3))'''),
 }
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from notebooks_more import extra  # noqa: E402
+
+NOTEBOOKS.update(extra(md, code, SETUP, INTERPRET))
+
+
 def main() -> int:
     OUT.mkdir(exist_ok=True)
     for name, cells in NOTEBOOKS.items():

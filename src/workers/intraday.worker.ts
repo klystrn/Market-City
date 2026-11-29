@@ -45,7 +45,10 @@ export function runIntradayWorker(scope: WorkerScope) {
       hashSeed(company.ticker + company.updatedAt.slice(0, 10)),
     );
     const end = Math.min(CLOSE_MINUTE, Math.max(OPEN_MINUTE + 10, minute));
-    const steps = Math.max(4, Math.min(48, Math.round((end - OPEN_MINUTE) / 10)));
+    const steps = Math.max(
+      4,
+      Math.min(48, Math.round((end - OPEN_MINUTE) / 10)),
+    );
     const start = company.previousClose || company.price || 1;
     const finish = company.price;
     const vol =
@@ -59,7 +62,11 @@ export function runIntradayWorker(scope: WorkerScope) {
       noise = (noise + (rand() - 0.5) * vol) * (1 - t * 0.12);
       const drift = start + (finish - start) * t;
       const price =
-        i === 0 ? start : i === steps ? finish : drift + noise * t * (1 - t) * 4;
+        i === 0
+          ? start
+          : i === steps
+            ? finish
+            : drift + noise * t * (1 - t) * 4;
       points.push({
         minute: Math.round(OPEN_MINUTE + (end - OPEN_MINUTE) * t),
         price: Number(price.toFixed(2)),
@@ -70,7 +77,8 @@ export function runIntradayWorker(scope: WorkerScope) {
   scope.onmessage = (event) => {
     const { requestId, companies, minute } = event.data;
     const trails: Record<string, IntradayPoint[]> = {};
-    for (const c of companies) trails[c.ticker] = computeIntradayTrail(c, minute);
+    for (const c of companies)
+      trails[c.ticker] = computeIntradayTrail(c, minute);
     scope.postMessage({ requestId, trails });
   };
 }
