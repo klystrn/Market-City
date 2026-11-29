@@ -147,7 +147,7 @@ print("agreement between real-time and retrospective high-vol labels:", round(fl
             md(interpret),
         ],
         "11_decision_study.ipynb": [
-            md("# 11 · Decision study analysis (pre-registered)\n\n**Primary question.** Does the city interface change participant-level task accuracy compared with conventional tables, holding information constant?\n\nH0: no difference in mean paired accuracy. H1: a difference (two-sided). Protocol: `docs/research/study_protocol.md`.\n\nThis notebook runs on **SYNTHETIC** responses (`data/fixtures/study-synthetic.csv`) until real data exists. Synthetic rows are invented test data and must never be merged with pilot or main-study exports."),
+            md("# 11 · Decision study analysis (pre-specified)\n\n**Primary question.** Does the city interface change participant-level task accuracy compared with conventional tables, holding information constant?\n\nH0: no difference in mean paired accuracy. H1: a difference (two-sided). Protocol: `docs/research/study_protocol.md`.\n\nThis notebook runs on **SYNTHETIC** responses (`data/fixtures/study-synthetic.csv`) until real data exists. Synthetic rows are invented test data and must never be merged with pilot or main-study exports."),
             code("""import sys, pathlib
 import matplotlib
 matplotlib.use("Agg")

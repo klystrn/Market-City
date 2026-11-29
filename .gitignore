@@ -16,3 +16,4 @@ data/raw/
 
 # Built by npm run build:worker before dev and build
 public/workers/
+__pycache__/

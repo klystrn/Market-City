@@ -189,6 +189,9 @@ def main() -> int:
     for name, cells in NOTEBOOKS.items():
         nb = nbf.v4.new_notebook()
         nb.cells = cells
+        # Deterministic cell ids keep regenerated notebooks diff-stable.
+        for i, cell in enumerate(nb.cells):
+            cell.id = f"{Path(name).stem}-{i:02d}"
         nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
         nbf.write(nb, OUT / name)
         print("wrote", f"notebooks/{name}")

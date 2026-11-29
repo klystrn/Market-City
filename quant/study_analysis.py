@@ -1,4 +1,4 @@
-"""Pre-registered analysis for the Market City decision study (spec §10).
+"""Pre-specified analysis for the Market City decision study (spec §10).
 
 The participant is the unit of analysis. The primary outcome is each
 participant's proportion of correct scored tasks per interface; the primary
