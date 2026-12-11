@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { Point } from "@/domain/geography";
+import { useSurface, type SurfaceName } from "./surface";
 export type Part = {
   position: [number, number, number];
   scale: [number, number, number];
@@ -17,6 +18,7 @@ export function Boxes({
   geometry = box,
   glow = 0,
   glowColor,
+  surface = null,
 }: {
   parts: Part[];
   color?: string;
@@ -29,9 +31,12 @@ export function Boxes({
    */
   glow?: number;
   glowColor?: string;
+  /** A Higgsfield surface plate (see ./surface). */
+  surface?: SurfaceName | null;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const { invalidate } = useThree();
+  const surfaceProps = useSurface(surface);
   useEffect(() => {
     if (!mesh.current) return;
     const object = new THREE.Object3D(),
@@ -53,6 +58,7 @@ export function Boxes({
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, parts.length]}>
       <meshStandardMaterial
+        {...surfaceProps}
         roughness={0.86}
         emissive={glow > 0 ? (glowColor ?? color) : "#000000"}
         emissiveIntensity={glow}

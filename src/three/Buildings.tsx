@@ -3,6 +3,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Company, Plot } from "@/domain/types";
 import { performanceColor } from "@/domain/city";
+import { useSurface, type SurfaceName } from "./surface";
 type MaterialKind =
   | "towerGlass"
   | "taperGlass"
@@ -347,6 +348,18 @@ function architecture(plots: Plot[]) {
  * always flatten the one encoding that colour has to keep carrying.
  */
 const lit = new Set<MaterialKind>(["glass"]);
+/**
+ * Higgsfield surface plates per batch. Only the glazed shafts, drums and roofs:
+ * the block buildings already model their windows, so a window plate on their
+ * walls would draw a second, conflicting grid. The tower plate's lit windows
+ * are sparse, so after the close the shaft keeps its performance colour.
+ */
+const surfaceFor: Partial<Record<MaterialKind, SurfaceName>> = {
+  towerGlass: "facade-glass",
+  taperGlass: "facade-glass",
+  drum: "facade-concrete",
+  roof: "roof",
+};
 interface Props {
   plots: Plot[];
   companies: Company[];
@@ -367,6 +380,7 @@ function Batch({
 }: Props & { parts: Piece[]; kind: MaterialKind }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const { invalidate } = useThree();
+  const surface = useSurface(surfaceFor[kind] ?? null, props.night ? 0.55 : 0);
   const lookup = useMemo(
     () => new Map(props.companies.map((c) => [c.ticker, c])),
     [props.companies],
@@ -475,6 +489,7 @@ function Batch({
         <meshBasicMaterial transparent opacity={0.09} depthWrite={false} />
       ) : (
         <meshStandardMaterial
+          {...surface}
           roughness={
             kind === "towerGlass" || kind === "taperGlass"
               ? 0.18

@@ -3,6 +3,7 @@ import type { CityDefinition } from "@/domain/cities/types";
 import type { Plot } from "@/domain/types";
 import { seasonPalette, type Season } from "@/domain/seasons";
 import { Boxes, landGeometry, segment, type Part } from "./SceneryParts";
+import { useSurface } from "./surface";
 // Shared ground renderer for the cities that describe themselves with data:
 // land polygons, water, roads and per-lot pads. Tokyo keeps its own bespoke
 // terrain, seasons and Fuji instead of using this.
@@ -20,6 +21,7 @@ export default function CityTerrain({
   districtPads: boolean;
 }) {
   const palette = seasonPalette[season];
+  const water = useSurface("water");
   const geometry = useMemo(
     () => ({
       land: city.land.map((polygon) => landGeometry(polygon, 0.95)),
@@ -148,11 +150,19 @@ export default function CityTerrain({
           chopping the river into fragments. Bridges sit higher still. */}
       {geometry.water.map((g, i) => (
         <mesh key={i} geometry={g} position={[0, 1.06, 0]}>
-          <meshStandardMaterial color={palette.water} roughness={0.4} />
+          <meshStandardMaterial
+            {...water}
+            color={palette.water}
+            roughness={0.4}
+          />
         </mesh>
       ))}
       <Boxes parts={parts.sidewalks} color={dark ? "#8f9995" : "#e6d7bd"} />
-      <Boxes parts={parts.asphalt} color={dark ? "#354453" : "#566775"} />
+      <Boxes
+        parts={parts.asphalt}
+        color={dark ? "#354453" : "#566775"}
+        surface="asphalt"
+      />
       <Boxes parts={parts.lines} color="#f6eacb" />
       <Boxes
         parts={[...parts.railings, ...parts.pillars]}

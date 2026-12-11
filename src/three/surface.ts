@@ -1,0 +1,187 @@
+import { useEffect, useMemo } from "react";
+import { useThree } from "@react-three/fiber";
+import * as THREE from "three";
+
+/**
+ * Surface detail for the city's flat-shaded batches, from the Higgsfield
+ * texture plates in /public/textures.
+ *
+ * The plates are projected triplanar from each instance's scaled local space
+ * (plus its position, so stacked pieces line up), so a texture keeps its real
+ * size on boxes of any proportion without per-instance UVs. Each texture is
+ * divided by its own mean brightness before it multiplies the diffuse colour:
+ * a building's average colour stays exactly the instance colour, so the
+ * performance encoding (green/red) is unchanged. The plates themselves are
+ * desaturated for the same reason.
+ */
+
+export type SurfaceName =
+  "facade-glass" | "facade-concrete" | "roof" | "asphalt" | "water";
+
+interface SurfaceSpec {
+  /** Mean linear brightness of the plate, measured offline. */
+  mean: number;
+  /** Texture repeats per world unit. */
+  scale: number;
+  /** 0 = flat colour, 1 = full texture contrast. */
+  strength: number;
+  /** Lit-window plate added as emission after the close. */
+  night?: string;
+}
+
+const SURFACES: Record<SurfaceName, SurfaceSpec> = {
+  "facade-glass": {
+    mean: 0.2282,
+    scale: 0.25,
+    strength: 0.85,
+    night: "facade-glass-night",
+  },
+  "facade-concrete": { mean: 0.3956, scale: 0.16, strength: 0.5 },
+  roof: { mean: 0.3799, scale: 0.33, strength: 0.6 },
+  asphalt: { mean: 0.074, scale: 0.25, strength: 0.7 },
+  water: { mean: 0.1215, scale: 0.05, strength: 0.5 },
+};
+
+const cache = new Map<string, THREE.Texture>();
+const waiting = new Set<() => void>();
+
+function texture(name: string) {
+  let t = cache.get(name);
+  if (!t) {
+    t = new THREE.TextureLoader().load(
+      `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/textures/${name}.webp`,
+      () => waiting.forEach((f) => f()),
+    );
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    cache.set(name, t);
+  }
+  return t;
+}
+
+const VERTEX_HEAD = /* glsl */ `
+varying vec3 vSurfPos;
+varying vec3 vSurfNormal;
+`;
+const VERTEX_BODY = /* glsl */ `
+#ifdef USE_INSTANCING
+  mat4 surfM = modelMatrix * instanceMatrix;
+#else
+  mat4 surfM = modelMatrix;
+#endif
+  vec3 surfScale = vec3(length(surfM[0].xyz), length(surfM[1].xyz), length(surfM[2].xyz));
+  vSurfPos = position * surfScale + surfM[3].xyz;
+  vSurfNormal = normal;
+`;
+const FRAGMENT_HEAD = /* glsl */ `
+varying vec3 vSurfPos;
+varying vec3 vSurfNormal;
+uniform sampler2D surfMap;
+uniform float surfScale;
+uniform float surfStrength;
+uniform float surfMean;
+#ifdef SURF_NIGHT
+uniform sampler2D surfNight;
+uniform float surfNightAmount;
+#endif
+vec3 surfSample(sampler2D map, vec3 w) {
+  vec3 p = vSurfPos * surfScale;
+  return texture2D(map, p.zy).rgb * w.x
+    + texture2D(map, p.xz).rgb * w.y
+    + texture2D(map, p.xy).rgb * w.z;
+}
+`;
+
+type Uniforms = Record<string, { value: unknown }>;
+const uniformCache = new Map<SurfaceName, Uniforms>();
+
+/* One uniform set per surface, shared by every material that uses it: the
+   night fade is city-wide, so one write updates every batch at once. */
+function uniformsFor(name: SurfaceName): Uniforms {
+  let u = uniformCache.get(name);
+  if (!u) {
+    const spec = SURFACES[name];
+    u = {
+      surfMap: { value: texture(name) },
+      surfScale: { value: spec.scale },
+      surfStrength: { value: spec.strength },
+      surfMean: { value: spec.mean },
+      surfNight: { value: spec.night ? texture(spec.night) : null },
+      surfNightAmount: { value: 0 },
+    };
+    uniformCache.set(name, u);
+  }
+  return u;
+}
+
+function setNight(name: SurfaceName, amount: number) {
+  uniformsFor(name).surfNightAmount.value = amount;
+}
+
+/**
+ * Material props that add a surface plate to a meshStandardMaterial:
+ * spread the result onto the material element. `night` (0..1) fades in the
+ * lit-window plate where the surface has one.
+ */
+export function useSurface(name: SurfaceName | null, night = 0) {
+  const { invalidate } = useThree();
+  const spec = name ? SURFACES[name] : null;
+  useEffect(() => {
+    waiting.add(invalidate);
+    return () => {
+      waiting.delete(invalidate);
+    };
+  }, [invalidate]);
+  const uniforms = name ? uniformsFor(name) : null;
+  useEffect(() => {
+    if (!name) return;
+    setNight(name, night);
+    invalidate();
+  }, [name, night, invalidate]);
+  return useMemo(
+    () =>
+      !spec || !uniforms
+        ? {}
+        : {
+            customProgramCacheKey: () => `surface-${name}`,
+            onBeforeCompile: (
+              shader: THREE.WebGLProgramParametersWithUniforms,
+            ) => {
+              Object.assign(shader.uniforms, uniforms);
+              if (spec.night)
+                shader.defines = { ...shader.defines, SURF_NIGHT: "" };
+              shader.vertexShader = shader.vertexShader
+                .replace(
+                  "#include <common>",
+                  `#include <common>\n${VERTEX_HEAD}`,
+                )
+                .replace(
+                  "#include <worldpos_vertex>",
+                  `#include <worldpos_vertex>\n${VERTEX_BODY}`,
+                );
+              shader.fragmentShader = shader.fragmentShader
+                .replace(
+                  "#include <common>",
+                  `#include <common>\n${FRAGMENT_HEAD}`,
+                )
+                .replace(
+                  "#include <map_fragment>",
+                  /* glsl */ `#include <map_fragment>
+  vec3 surfW = pow(abs(normalize(vSurfNormal)), vec3(4.0));
+  surfW /= surfW.x + surfW.y + surfW.z;
+  vec3 surfTex = min(surfSample(surfMap, surfW) / surfMean, vec3(2.2));
+  diffuseColor.rgb *= mix(vec3(1.0), surfTex, surfStrength);`,
+                )
+                .replace(
+                  "#include <emissivemap_fragment>",
+                  /* glsl */ `#include <emissivemap_fragment>
+#ifdef SURF_NIGHT
+  totalEmissiveRadiance += surfSample(surfNight, surfW) * surfNightAmount * (1.0 - surfW.y);
+#endif`,
+                );
+            },
+          },
+    [name, spec, uniforms],
+  );
+}
