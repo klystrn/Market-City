@@ -2435,6 +2435,9 @@ button.landmark-role:focus-visible {
 .feature-halos {
   color: #b5652f;
 }
+.feature-lens {
+  color: #6a6f86;
+}
 @media (max-width: 700px) {
   .compare-panel {
     width: min(620px, 94vw);

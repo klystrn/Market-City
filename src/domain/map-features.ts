@@ -15,6 +15,8 @@ export interface MapFeatures {
   halos: boolean;
   breadthRibbons: boolean;
   massColumns: boolean;
+  /** Miniature-lens depth of field: presentation only, encodes nothing. */
+  lens: boolean;
 }
 export const defaultMapFeatures: MapFeatures = {
   greenery: true,
@@ -33,4 +35,5 @@ export const defaultMapFeatures: MapFeatures = {
   halos: false,
   breadthRibbons: false,
   massColumns: false,
+  lens: true,
 };

@@ -34,6 +34,7 @@ import EarningsArrivals from "./EarningsArrivals";
 import IntradayTrails from "./IntradayTrails";
 import VolatilityHalos from "./VolatilityHalos";
 import PerformanceMonitor, { type QualityTier } from "./PerformanceMonitor";
+import Realism from "./Realism";
 import PerfOverlay, {
   PerfReadout,
   usePerfEnabled,
@@ -529,6 +530,16 @@ function CityScene(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Geometry depends on the structural signature, not quote ticks.
     [structure, props.city],
   );
+  const bounds = useMemo(() => {
+    const b = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 };
+    for (const p of plots) {
+      b.minX = Math.min(b.minX, p.x - p.width);
+      b.maxX = Math.max(b.maxX, p.x + p.width);
+      b.minZ = Math.min(b.minZ, p.z - p.depth);
+      b.maxZ = Math.max(b.maxZ, p.z + p.depth);
+    }
+    return b;
+  }, [plots]);
   const night =
     props.snapshot.market.session === "closed" ||
     props.snapshot.market.session === "after-hours";
@@ -571,18 +582,36 @@ function CityScene(props: Props) {
             with the sun low — which is what makes the lit windows and street
             lamps register as lights instead of bright paint. Kept well above
             true darkness so a company's green or red is still legible. */}
-        <ambientLight intensity={night ? 0.26 : props.dark ? 0.95 : 0.85} />
+        {/* Flat fill stays low so the sun, its shadows and the sky
+            reflections (see Realism) do the modelling; on the plain tier,
+            with no shadows, the old brighter fill keeps the city readable. */}
+        <ambientLight
+          intensity={
+            night
+              ? 0.26
+              : effectiveTier === 2
+                ? props.dark
+                  ? 0.95
+                  : 0.85
+                : props.dark
+                  ? 0.5
+                  : 0.38
+          }
+        />
         <hemisphereLight
           args={[
             night ? "#35456e" : "#ffffff",
             night ? "#161c29" : props.dark ? "#424d48" : "#a2b6a0",
-            night ? 0.4 : 0.85,
+            night ? 0.4 : effectiveTier === 2 ? 0.85 : 0.6,
           ]}
         />
-        <directionalLight
-          position={night ? [-70, 26, 20] : [-35, 65, 35]}
-          intensity={night ? 0.34 : 2.1}
-          color={night ? "#6f86b8" : "#fff1d6"}
+        <Realism
+          tier={effectiveTier}
+          night={night}
+          dark={props.dark}
+          bounds={bounds}
+          lens={props.mapFeatures.lens}
+          shadowKey={`${props.city.id}|${structure}|${JSON.stringify({ ...props.mapFeatures, lens: false })}`}
         />
         <fog
           attach="fog"
@@ -637,7 +666,9 @@ function CityScene(props: Props) {
               // A struggling device thins the fabric rather than losing it.
               // Dropping it entirely would not read as lower detail; it would
               // read as a city that is missing most of its buildings.
-              detail={effectiveTier === 2 ? 0.34 : effectiveTier === 1 ? 0.6 : 1}
+              detail={
+                effectiveTier === 2 ? 0.34 : effectiveTier === 1 ? 0.6 : 1
+              }
             />
           )}
           {props.mapFeatures.breadthRibbons && (
@@ -718,6 +749,7 @@ function CityScene(props: Props) {
           )}
           <Buildings
             night={night}
+            realShadows={effectiveTier < 2}
             plots={plots}
             companies={props.snapshot.companies}
             dark={props.dark}

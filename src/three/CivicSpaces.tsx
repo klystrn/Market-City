@@ -3,6 +3,9 @@ import { Boxes, cylinder, treeGeometry, type Part } from "./SceneryParts";
 import { civicSites } from "@/domain/civic";
 import { seasonPalette, type Season } from "@/domain/seasons";
 import type { MapFeatures } from "@/domain/map-features";
+
+/* Lawn colours among the park parts; these take the grass plate. */
+const LAWNS = new Set(["#81b777", "#779e69"]);
 export default function CivicSpaces({
   season,
   relativeVolume,
@@ -109,7 +112,11 @@ export default function CivicSpaces({
   return (
     <group>
       <group visible={features.parks}>
-        <Boxes parts={parts.parks} />
+        <Boxes
+          parts={parts.parks.filter((p) => LAWNS.has(p.color ?? ""))}
+          surface="grass"
+        />
+        <Boxes parts={parts.parks.filter((p) => !LAWNS.has(p.color ?? ""))} />
         <group visible={features.greenery}>
           <Boxes parts={parts.trees} geometry={treeGeometry} />
           <Boxes parts={parts.trunks} geometry={cylinder} color="#876148" />

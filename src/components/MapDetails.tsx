@@ -16,6 +16,7 @@ import {
   CircleDashed,
   Ratio,
   BarChart3,
+  Aperture,
 } from "lucide-react";
 import type { MapFeatures } from "@/domain/map-features";
 const options = [
@@ -35,6 +36,7 @@ const options = [
   ["halos", "Volatility halos", CircleDashed],
   ["breadthRibbons", "Zone & borough breadth", Ratio],
   ["massColumns", "Sector mass columns", BarChart3],
+  ["lens", "Miniature lens", Aperture],
 ] as const;
 export default function MapDetails({
   features,

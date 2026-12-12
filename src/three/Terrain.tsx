@@ -44,6 +44,7 @@ export default function Terrain({
 }) {
   const palette = seasonPalette[season];
   const water = useSurface("water");
+  const pavement = useSurface("pavement");
   const geometry = useMemo(
     () => ({
       land: [mainland, ...islands].map((p) => landGeometry(p, 0.95)),
@@ -274,12 +275,14 @@ export default function Terrain({
         <meshStandardMaterial
           {...water}
           color={palette.water}
-          roughness={0.4}
+          roughness={0.16}
+          metalness={0.1}
         />
       </mesh>
       {geometry.land.map((g, i) => (
         <mesh key={i} geometry={g}>
           <meshStandardMaterial
+            {...pavement}
             color={dark ? "#466d56" : palette.ground}
             roughness={1}
           />
@@ -290,13 +293,18 @@ export default function Terrain({
           <meshStandardMaterial
             {...water}
             color={palette.water}
-            roughness={0.4}
+            roughness={0.16}
+            metalness={0.1}
           />
         </mesh>
       ))}
       {mapFeatures.mountains && <Mountains season={season} />}
       <Boxes parts={parts.curbs} color={dark ? "#748e91" : "#cec4b3"} />
-      <Boxes parts={parts.sidewalks} color={dark ? "#8f9995" : "#e6d7bd"} />
+      <Boxes
+        parts={parts.sidewalks}
+        color={dark ? "#8f9995" : "#e6d7bd"}
+        surface="pavement"
+      />
       <Boxes parts={parts.plotsides} color={dark ? "#80968f" : "#d9cfb6"} />
       <Boxes
         parts={parts.asphalt}

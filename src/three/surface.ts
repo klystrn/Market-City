@@ -16,9 +16,18 @@ import * as THREE from "three";
  */
 
 export type SurfaceName =
-  "facade-glass" | "facade-concrete" | "roof" | "asphalt" | "water";
+  | "facade-glass"
+  | "facade-concrete"
+  | "facade-panel"
+  | "roof"
+  | "asphalt"
+  | "water"
+  | "grass"
+  | "pavement";
 
 interface SurfaceSpec {
+  /** Plate file in /public/textures, when it differs from the surface name. */
+  file?: string;
   /** Mean linear brightness of the plate, measured offline. */
   mean: number;
   /** Texture repeats per world unit. */
@@ -37,9 +46,14 @@ const SURFACES: Record<SurfaceName, SurfaceSpec> = {
     night: "facade-glass-night",
   },
   "facade-concrete": { mean: 0.3956, scale: 0.16, strength: 0.5 },
-  roof: { mean: 0.3799, scale: 0.33, strength: 0.6 },
-  asphalt: { mean: 0.074, scale: 0.25, strength: 0.7 },
-  water: { mean: 0.1215, scale: 0.05, strength: 0.5 },
+  // Precast panels with joints but no windows: block buildings model their
+  // own windows, so their walls take surface grain only.
+  "facade-panel": { mean: 0.4242, scale: 0.17, strength: 0.45 },
+  roof: { mean: 0.3799, scale: 0.33, strength: 0.7 },
+  asphalt: { mean: 0.074, scale: 0.25, strength: 0.85 },
+  water: { mean: 0.1215, scale: 0.05, strength: 0.6 },
+  grass: { mean: 0.0956, scale: 0.12, strength: 0.6 },
+  pavement: { file: "roof", mean: 0.3799, scale: 0.09, strength: 0.3 },
 };
 
 const cache = new Map<string, THREE.Texture>();
@@ -103,7 +117,7 @@ function uniformsFor(name: SurfaceName): Uniforms {
   if (!u) {
     const spec = SURFACES[name];
     u = {
-      surfMap: { value: texture(name) },
+      surfMap: { value: texture(spec.file ?? name) },
       surfScale: { value: spec.scale },
       surfStrength: { value: spec.strength },
       surfMean: { value: spec.mean },

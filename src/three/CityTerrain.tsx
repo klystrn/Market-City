@@ -22,6 +22,7 @@ export default function CityTerrain({
 }) {
   const palette = seasonPalette[season];
   const water = useSurface("water");
+  const pavement = useSurface("pavement");
   const geometry = useMemo(
     () => ({
       land: city.land.map((polygon) => landGeometry(polygon, 0.95)),
@@ -135,12 +136,13 @@ export default function CityTerrain({
                 : palette.ground
               : palette.water
           }
-          roughness={city.surround === "land" ? 1 : 0.42}
+          roughness={city.surround === "land" ? 1 : 0.16}
         />
       </mesh>
       {geometry.land.map((g, i) => (
         <mesh key={i} geometry={g}>
           <meshStandardMaterial
+            {...pavement}
             color={dark ? "#466d56" : palette.ground}
             roughness={1}
           />
@@ -153,11 +155,16 @@ export default function CityTerrain({
           <meshStandardMaterial
             {...water}
             color={palette.water}
-            roughness={0.4}
+            roughness={0.16}
+            metalness={0.1}
           />
         </mesh>
       ))}
-      <Boxes parts={parts.sidewalks} color={dark ? "#8f9995" : "#e6d7bd"} />
+      <Boxes
+        parts={parts.sidewalks}
+        color={dark ? "#8f9995" : "#e6d7bd"}
+        surface="pavement"
+      />
       <Boxes
         parts={parts.asphalt}
         color={dark ? "#354453" : "#566775"}
