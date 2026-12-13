@@ -349,13 +349,13 @@ export default function UrbanFabric({
         ...ground,
         ...crossings,
         ...furnishings,
-        ...walls,
-        ...roofs,
         ...trims,
         ...windows,
         ...cars,
         ...lampHeads,
       ],
+      walls,
+      roofs,
       posts: [...trunks, ...lamps],
       crowns,
       litWindows,
@@ -372,6 +372,10 @@ export default function UrbanFabric({
   return (
     <group>
       <Boxes parts={parts.boxes} />
+      {/* Walls and roofs carry surface plates (render grain, roofing), so
+          they are the two batches split out of the shared cube batch. */}
+      <Boxes parts={parts.walls} surface="render" />
+      <Boxes parts={parts.roofs} surface="roof" />
       <Boxes parts={parts.posts} color="#5c6165" geometry={cylinder} />
       <Boxes parts={parts.crowns} geometry={treeGeometry} />
       <Boxes

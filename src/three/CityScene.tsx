@@ -595,14 +595,14 @@ function CityScene(props: Props) {
                   : 0.85
                 : props.dark
                   ? 0.5
-                  : 0.38
+                  : 0.3
           }
         />
         <hemisphereLight
           args={[
             night ? "#35456e" : "#ffffff",
             night ? "#161c29" : props.dark ? "#424d48" : "#a2b6a0",
-            night ? 0.4 : effectiveTier === 2 ? 0.85 : 0.6,
+            night ? 0.4 : effectiveTier === 2 ? 0.85 : 0.5,
           ]}
         />
         <Realism

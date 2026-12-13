@@ -23,7 +23,8 @@ export type SurfaceName =
   | "asphalt"
   | "water"
   | "grass"
-  | "pavement";
+  | "pavement"
+  | "render";
 
 interface SurfaceSpec {
   /** Plate file in /public/textures, when it differs from the surface name. */
@@ -36,6 +37,8 @@ interface SurfaceSpec {
   strength: number;
   /** Lit-window plate added as emission after the close. */
   night?: string;
+  /** Relief from the plate's own brightness on upward faces (water ripple). */
+  bump?: number;
 }
 
 const SURFACES: Record<SurfaceName, SurfaceSpec> = {
@@ -51,9 +54,11 @@ const SURFACES: Record<SurfaceName, SurfaceSpec> = {
   "facade-panel": { mean: 0.4242, scale: 0.17, strength: 0.45 },
   roof: { mean: 0.3799, scale: 0.33, strength: 0.7 },
   asphalt: { mean: 0.074, scale: 0.25, strength: 0.85 },
-  water: { mean: 0.1215, scale: 0.05, strength: 0.6 },
+  water: { mean: 0.1215, scale: 0.05, strength: 0.6, bump: 18 },
   grass: { mean: 0.0956, scale: 0.12, strength: 0.6 },
   pavement: { file: "roof", mean: 0.3799, scale: 0.09, strength: 0.3 },
+  // Weathered render on ordinary buildings: the same grain, a touch stronger.
+  render: { file: "roof", mean: 0.3799, scale: 0.14, strength: 0.38 },
 };
 
 const cache = new Map<string, THREE.Texture>();
@@ -95,6 +100,7 @@ uniform sampler2D surfMap;
 uniform float surfScale;
 uniform float surfStrength;
 uniform float surfMean;
+uniform float surfBump;
 #ifdef SURF_NIGHT
 uniform sampler2D surfNight;
 uniform float surfNightAmount;
@@ -123,6 +129,7 @@ function uniformsFor(name: SurfaceName): Uniforms {
       surfMean: { value: spec.mean },
       surfNight: { value: spec.night ? texture(spec.night) : null },
       surfNightAmount: { value: 0 },
+      surfBump: { value: spec.bump ?? 0 },
     };
     uniformCache.set(name, u);
   }
@@ -165,6 +172,8 @@ export function useSurface(name: SurfaceName | null, night = 0) {
               Object.assign(shader.uniforms, uniforms);
               if (spec.night)
                 shader.defines = { ...shader.defines, SURF_NIGHT: "" };
+              if (spec.bump)
+                shader.defines = { ...shader.defines, SURF_BUMP: "" };
               shader.vertexShader = shader.vertexShader
                 .replace(
                   "#include <common>",
@@ -186,6 +195,23 @@ export function useSurface(name: SurfaceName | null, night = 0) {
   surfW /= surfW.x + surfW.y + surfW.z;
   vec3 surfTex = min(surfSample(surfMap, surfW) / surfMean, vec3(2.2));
   diffuseColor.rgb *= mix(vec3(1.0), surfTex, surfStrength);`,
+                )
+                .replace(
+                  "#include <normal_fragment_maps>",
+                  /* glsl */ `#include <normal_fragment_maps>
+#ifdef SURF_BUMP
+  {
+    // Height from the plate's brightness, differenced in texture space; it
+    // tilts only upward faces, which is all water has.
+    vec2 q = (vSurfPos * surfScale).xz;
+    const float e = 0.004;
+    float h0 = dot(texture2D(surfMap, q).rgb, vec3(0.3333));
+    float hx = dot(texture2D(surfMap, q + vec2(e, 0.0)).rgb, vec3(0.3333));
+    float hz = dot(texture2D(surfMap, q + vec2(0.0, e)).rgb, vec3(0.3333));
+    vec3 wn = normalize(vec3(-(hx - h0) * surfBump, 1.0, -(hz - h0) * surfBump));
+    normal = normalize(mix(normal, normalize((viewMatrix * vec4(wn, 0.0)).xyz), surfW.y));
+  }
+#endif`,
                 )
                 .replace(
                   "#include <emissivemap_fragment>",

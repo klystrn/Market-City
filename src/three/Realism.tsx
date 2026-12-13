@@ -233,7 +233,7 @@ export default function Realism({
       <directionalLight
         ref={light}
         castShadow={shadows}
-        intensity={night ? 0.34 : 2.6}
+        intensity={night ? 0.34 : 3}
         color={night ? "#6f86b8" : "#fff1d6"}
         shadow-bias={-0.0004}
         shadow-normalBias={0.06}
