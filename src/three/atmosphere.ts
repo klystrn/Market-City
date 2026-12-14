@@ -11,6 +11,56 @@ import * as THREE from "three";
  * from the prototype hook installed below.
  */
 
+/* Three octaves of periodic value noise, baked once into a 128² tiling
+   texture with a period of 8 cells. */
+function bakeNoise() {
+  const size = 128,
+    period = 8;
+  const lattice = (octave: number) => {
+    const n = period << octave;
+    let seed = 1 + octave * 7919;
+    return Array.from({ length: n * n }, () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    });
+  };
+  const octaves = [0, 1, 2].map(lattice);
+  const weights = [0.55, 0.3, 0.15];
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      let v = 0;
+      octaves.forEach((grid, o) => {
+        const n = period << o;
+        const fx = (x / size) * n,
+          fy = (y / size) * n;
+        const ix = Math.floor(fx),
+          iy = Math.floor(fy);
+        const tx = fx - ix,
+          ty = fy - iy;
+        const sx = tx * tx * (3 - 2 * tx),
+          sy = ty * ty * (3 - 2 * ty);
+        const at = (i: number, j: number) => grid[(j % n) * n + (i % n)];
+        const a = at(ix, iy),
+          b = at(ix + 1, iy),
+          c = at(ix, iy + 1),
+          d = at(ix + 1, iy + 1);
+        v +=
+          weights[o] *
+          (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy);
+      });
+      const k = (y * size + x) * 4;
+      data[k] = data[k + 1] = data[k + 2] = Math.round(v * 255);
+      data[k + 3] = 255;
+    }
+  const t = new THREE.DataTexture(data, size, size);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 export const atmosphere = {
   /** Seconds of cloud drift. */
   cloudTime: { value: 0 },
@@ -20,6 +70,7 @@ export const atmosphere = {
   cloudDark: { value: 0.5 },
   /** Street wetness in [0, 1]: sheen, then standing water. */
   wetness: { value: 0 },
+  atmoNoise: { value: bakeNoise() },
 };
 
 const VERTEX_HEAD = /* glsl */ `
@@ -43,18 +94,12 @@ uniform float cloudTime;
 uniform float cloudCover;
 uniform float cloudDark;
 uniform float wetness;
-float atmoHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float atmoNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(atmoHash(i), atmoHash(i + vec2(1.0, 0.0)), u.x),
-             mix(atmoHash(i + vec2(0.0, 1.0)), atmoHash(i + vec2(1.0)), u.x), u.y);
-}
+uniform sampler2D atmoNoise;
+/* Tiling fractal noise baked into a texture (see bakeNoise): one fetch per
+   pixel instead of evaluating three octaves of value noise in every lit
+   fragment. The texture spans 8 noise cells. */
 float atmoFbm(vec2 p) {
-  return atmoNoise(p) * 0.55 + atmoNoise(p * 2.07 + 3.7) * 0.3
-    + atmoNoise(p * 4.31 + 9.1) * 0.15;
+  return texture2D(atmoNoise, p / 8.0).r;
 }
 float cloudShadow() {
   if (cloudCover <= 0.0) return 1.0;

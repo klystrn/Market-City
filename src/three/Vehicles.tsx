@@ -232,7 +232,6 @@ export default function Vehicles({
     meshes.current.forEach((m) => m && (m.instanceMatrix.needsUpdate = true));
     for (const m of [heads, tails, pools])
       if (m.current) m.current.instanceMatrix.needsUpdate = true;
-    invalidate();
   });
   if (!enabled || !geometries) return null;
   return (

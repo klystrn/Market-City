@@ -29,7 +29,6 @@ export default function MarketDisasters({
       flames.current.children.forEach((g, i) => {
         g.scale.y = 1 + 0.16 * Math.sin(elapsed.current * 9 + i);
       });
-      invalidate();
     }
     // Brief rotational tremor; OrbitControls restores the view each frame. No accumulating pan.
     if (shaking.current > 0) {

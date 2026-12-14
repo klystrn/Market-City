@@ -137,7 +137,6 @@ export default function AmbientLife({
   weather: WeatherState;
   animate: boolean;
 }) {
-  const invalidate = useThree((s) => s.invalidate);
   const dpr = useThree((s) => s.viewport.dpr);
   const time = useRef(0);
   const paths = useMemo(() => {
@@ -278,7 +277,6 @@ export default function AmbientLife({
     if (gulls.current) gulls.current.instanceMatrix.needsUpdate = true;
     if (steam.current)
       (steam.current.material as THREE.ShaderMaterial).uniforms.uTime.value = t;
-    invalidate();
   });
   if (!animate) return null;
   return (

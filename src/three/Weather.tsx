@@ -379,7 +379,7 @@ export default function Weather({
     if (!animate || !moving) return;
     time.current += Math.min(dt, 0.05);
     atmosphere.cloudTime.value = time.current;
-    invalidate();
+    // Frames come from the scene's ambient clock, not from here.
   });
   const flood = weather.event === "flood" && tier < 2;
   if (reduced || tier === 2) return flood ? <Flood bounds={bounds} /> : null;
