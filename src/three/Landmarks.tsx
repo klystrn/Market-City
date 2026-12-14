@@ -22,10 +22,13 @@ export default function Landmarks({
   civic,
   transit,
   greenery,
+  modelled,
 }: {
   civic: boolean;
   transit: boolean;
   greenery: boolean;
+  /** Sectors whose landmark a generated model is drawing instead. */
+  modelled: Set<string>;
 }) {
   const parts = useMemo(() => {
     const blocks: Part[] = [],
@@ -35,6 +38,7 @@ export default function Landmarks({
       cones: Part[] = [],
       gardens: Part[] = [];
     for (const l of landmarks) {
+      if (modelled.has(l.sector)) continue;
       const accent = sectors.find((s) => s.id === l.sector)!.color;
       const put = (
         x: number,
@@ -242,7 +246,7 @@ export default function Landmarks({
       });
     }
     return { blocks, rail, round, domes, cones, gardens };
-  }, []);
+  }, [modelled]);
   return (
     <>
       <group visible={civic}>

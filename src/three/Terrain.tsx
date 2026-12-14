@@ -37,12 +37,18 @@ export default function Terrain({
   plots,
   season,
   relativeVolume,
+  modelled,
+  breadth,
 }: {
   mapFeatures: MapFeatures;
   dark: boolean;
   plots: Plot[];
   season: Season;
   relativeVolume: number;
+  /** Landmark ids a generated model is drawing (see LandmarkModels). */
+  modelled: Set<string>;
+  /** Share of companies advancing, for Yoyogi Park's lawns. */
+  breadth: number;
 }) {
   const palette = seasonPalette[season];
   const water = useSurface("water");
@@ -341,12 +347,15 @@ export default function Terrain({
         civic={mapFeatures.civic}
         transit={mapFeatures.transit}
         greenery={mapFeatures.greenery}
+        modelled={modelled}
       />
       {mapFeatures.civic && <DistrictSpaces />}
       <CivicSpaces
         features={mapFeatures}
         season={season}
         relativeVolume={relativeVolume}
+        modelled={modelled}
+        breadth={breadth}
       />
     </group>
   );

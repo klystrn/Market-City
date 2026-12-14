@@ -530,7 +530,7 @@ function Signature({ p, active }: { p: Plot; active: boolean }) {
       </group>
     );
   // Utilities — a rooftop wind turbine, tying the brand to renewables and
-  // to the district's own Wind Garden landmark.
+  // to the district's own Tokyo Bay Wind Farm landmark.
   if (p.ticker === "NEE")
     return (
       <group>

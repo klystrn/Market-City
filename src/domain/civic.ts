@@ -1,10 +1,10 @@
 export const civicSites = [
-  { id: "park", name: "Central Commons Park", x: -4, z: -88, radius: 26 },
+  { id: "park", name: "Yoyogi Park", x: -4, z: -88, radius: 26 },
   { id: "museum", name: "Museum of Markets", x: 36, z: -86, radius: 10 },
   { id: "garden", name: "Bay Conservatories", x: -44, z: 48, radius: 7 },
   {
     id: "station",
-    name: "Central Exchange Station",
+    name: "Tokyo Station",
     x: -87,
     z: -113,
     radius: 7,

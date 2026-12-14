@@ -71,6 +71,28 @@ export interface FabricInput {
   districts: CityDistrict[];
   /** Upper bound on blocks, so a city cannot silently outgrow its budget. */
   maxBlocks: number;
+  /** Where the real city's skyline clusters; see CityDefinition.skyline. */
+  skyline?: SkylineCore[];
+}
+/**
+ * A business district the ordinary buildings rise towards, so the filler
+ * between company towers echoes the real skyline (Midtown, the City, Marunouchi)
+ * instead of an even carpet. `lift` 1 roughly doubles a terrace at the centre,
+ * fading to nothing at `radius`.
+ */
+export interface SkylineCore {
+  x: number;
+  z: number;
+  radius: number;
+  lift: number;
+}
+function skylineLift([x, z]: Point, cores: SkylineCore[] = []): number {
+  let lift = 0;
+  for (const c of cores) {
+    const d = Math.hypot(x - c.x, z - c.z) / c.radius;
+    if (d < 1) lift = Math.max(lift, c.lift * (1 - d * d));
+  }
+  return lift;
 }
 // Deterministic value in [0,1) from an integer seed. A hash rather than a
 // counter, so inserting one building does not reshuffle every later one.
@@ -379,14 +401,22 @@ export function generateFabric(input: FabricInput): FabricResult {
         // A corner shop every so often, houses on the quieter stretches, and
         // terraces as the ordinary case. Shops only front the street: a row
         // deep inside a block has no passing trade to open onto.
+        // Inside a business district there are no detached houses, and the
+        // terraces climb into mid-rise office blocks.
+        const lift = skylineLift(at, input.skyline);
         const kind: FabricKind =
-          roll > 0.86 && row === 0 ? "shop" : roll < 0.3 ? "house" : "terrace";
+          roll > 0.86 && row === 0
+            ? "shop"
+            : roll < 0.3 && lift < 0.25
+              ? "house"
+              : "terrace";
         const height =
           kind === "house"
             ? 2.4 + noise(seed + 4) * 1.4
             : kind === "shop"
               ? 3.2 + noise(seed + 4) * 1.2
-              : 3.4 + noise(seed + 4) * 3.6;
+              : (3.4 + noise(seed + 4) * 3.6) *
+                (1 + lift * (0.6 + noise(seed + 5) * 0.8));
         const block: FabricBlock = {
           x: cx,
           z: cz,
@@ -455,7 +485,7 @@ export function generateFabric(input: FabricInput): FabricResult {
  * layouts learned when choosing building forms by sector changed every lot
  * without changing a single company.
  */
-export const FABRIC_VERSION = 1;
+export const FABRIC_VERSION = 2;
 /**
  * What a baked fabric was built for. The generator reads the city's roads,
  * land, water and landmarks — all fixed in the city module and so covered by

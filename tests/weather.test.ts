@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createDemo } from "../src/data/demo";
 import { weather } from "../src/domain/analytics";
-import { marketWeather, sunFor } from "../src/domain/weather";
+import { marketWeather } from "../src/domain/weather";
+import { sceneSun, sessionAt, atExchangeMinute } from "../src/domain/clock";
 import type { Snapshot } from "../src/domain/types";
 
 function market(vix: number, upShare: number, index = 0): Snapshot {
@@ -73,9 +74,26 @@ test("Natural events mark extremes and respect the events switch", () => {
 test("Weather is deterministic and the sun crosses east to west", () => {
   const s = market(27, 0.3);
   assert.deepEqual(marketWeather(s, "autumn"), marketWeather(s, "autumn"));
-  const open = sunFor(570).direction,
-    noon = sunFor(750).direction,
-    close = sunFor(960).direction;
+  // New York on a June day: morning sun in the east, evening in the west.
+  const day = Date.UTC(2026, 5, 16, 16);
+  const at = (m: number) => sceneSun(atExchangeMinute(day, m), 40.71, -74);
+  const open = at(570).direction,
+    noon = at(780).direction,
+    close = at(1080).direction;
   assert.ok(open[0] > 0 && close[0] < 0);
   assert.ok(noon[1] > open[1] && noon[1] > close[1]);
+  assert.equal(at(180).night, true);
+  assert.equal(at(780).night, false);
+});
+
+test("Sky follows the city, session follows the exchange", () => {
+  // 08:28 UTC on Monday 14 December 2026: 03:28 in New York, 08:28 in London.
+  const now = Date.UTC(2026, 11, 14, 8, 28);
+  assert.equal(sessionAt(now), "closed");
+  assert.equal(sceneSun(now, 40.71, -74).night, true);
+  assert.equal(sceneSun(now, 51.51, -0.13).night, false);
+  assert.equal(sceneSun(now, 35.68, 139.77).night, true); // 17:28 in Tokyo, December
+  // Weekends never trade.
+  assert.equal(sessionAt(Date.UTC(2026, 11, 12, 16)), "closed");
+  assert.equal(sessionAt(Date.UTC(2026, 11, 14, 15)), "regular");
 });

@@ -4,6 +4,7 @@ import { Html, OrbitControls } from "@react-three/drei";
 import {
   Component,
   memo,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -13,6 +14,7 @@ import {
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { Company, Layer, Plot, Snapshot } from "@/domain/types";
+import { sceneSun } from "@/domain/clock";
 import type { CityDefinition } from "@/domain/cities/types";
 import { civicSites } from "@/domain/civic";
 import type { Season } from "@/domain/seasons";
@@ -22,6 +24,8 @@ import Terrain from "./Terrain";
 import CityTerrain from "./CityTerrain";
 import UrbanFabric from "./UrbanFabric";
 import CityLandmarks from "./CityLandmarks";
+import LandmarkModels from "./LandmarkModels";
+import { marketSignals } from "@/domain/landmark-signals";
 import BreadthRibbons from "./BreadthRibbons";
 import MassColumns from "./MassColumns";
 import { plotsFor } from "@/domain/cities/layout-key";
@@ -139,12 +143,64 @@ function Camera({
       size.height / city.camera.overviewDivisor[1],
     ),
   );
+  const overviewZoomRef = useRef(overviewZoom);
+  useEffect(() => {
+    overviewZoomRef.current = overviewZoom;
+  }, [overviewZoom]);
   const desired = useRef<{
     position: THREE.Vector3;
     target: THREE.Vector3;
     zoom: number;
   } | null>(null);
   const keys = useRef(new Set<string>());
+  // Wheel zoom is eased rather than stepped: each notch moves a target, and
+  // the camera glides to it, keeping the ground under the cursor still. The
+  // built-in wheel handler jumped a whole step per notch, which read as
+  // jerky on a mouse and twitchy on a trackpad. Pinch zoom on touch screens
+  // is left to OrbitControls.
+  const zoomGoal = useRef<number | null>(null);
+  const zoomAnchor = useRef(new THREE.Vector2());
+  const gl = useThree((s) => s.gl);
+  const connected = useThree((s) => s.events.connected) as
+    | HTMLElement
+    | undefined;
+  useEffect(() => {
+    const element = gl.domElement;
+    // OrbitControls listens on R3F's event source, which also holds the HTML
+    // labels; catching the wheel on the window first, for anything inside
+    // that source, keeps it from also taking its own coarse step.
+    const scope = connected ?? element.parentElement ?? element;
+    const wheel = (event: WheelEvent) => {
+      if (!(event.target instanceof Node) || !scope.contains(event.target))
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      const camera = controls.current?.object as THREE.OrthographicCamera;
+      if (!camera) return;
+      // Lines and pages become pixels; a trackpad pinch arrives as a
+      // ctrl-wheel with small deltas, so it is scaled up to feel the same.
+      const pixels =
+        event.deltaY *
+        (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1) *
+        (event.ctrlKey ? 4 : 1);
+      const start = zoomGoal.current ?? camera.zoom;
+      zoomGoal.current = THREE.MathUtils.clamp(
+        start * Math.exp(-THREE.MathUtils.clamp(pixels, -240, 240) * 0.0016),
+        overviewZoomRef.current,
+        24,
+      );
+      const rect = element.getBoundingClientRect();
+      zoomAnchor.current.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      desired.current = null;
+      invalidate();
+    };
+    window.addEventListener("wheel", wheel, { capture: true, passive: false });
+    return () =>
+      window.removeEventListener("wheel", wheel, { capture: true });
+  }, [gl, connected, invalidate]);
   useEffect(() => {
     const supported = new Set([
       "w",
@@ -207,6 +263,7 @@ function Camera({
           ? Math.max(9, overviewZoom * 1.4)
           : overviewZoom,
     };
+    zoomGoal.current = null;
     invalidate();
   }, [focus, focusedSector, plots, resetKey, invalidate, overviewZoom, city]);
   useFrame(({ camera }, dt) => {
@@ -230,7 +287,7 @@ function Camera({
         .multiplyScalar(x)
         .addScaledVector(forward, -z)
         .normalize()
-        .multiplyScalar((Math.min(dt, 0.05) * 900) / camera.zoom);
+        .multiplyScalar((Math.min(dt, 0.05) * 480) / camera.zoom);
       const target = controls.current.target;
       offset.x =
         THREE.MathUtils.clamp(target.x + offset.x, -155, 155) - target.x;
@@ -238,6 +295,28 @@ function Camera({
         THREE.MathUtils.clamp(target.z + offset.z, -180, 160) - target.z;
       camera.position.add(offset);
       target.add(offset);
+      controls.current.update();
+      invalidate();
+    }
+    if (zoomGoal.current !== null && controls.current) {
+      const goal = zoomGoal.current;
+      const ortho = camera as THREE.OrthographicCamera;
+      const before = groundUnder(ortho, zoomAnchor.current);
+      ortho.zoom = reduced
+        ? goal
+        : THREE.MathUtils.lerp(ortho.zoom, goal, 1 - Math.exp(-dt * 10));
+      if (Math.abs(ortho.zoom - goal) < 0.002 * goal) {
+        ortho.zoom = goal;
+        zoomGoal.current = null;
+      }
+      ortho.updateProjectionMatrix();
+      ortho.updateMatrixWorld();
+      const after = groundUnder(ortho, zoomAnchor.current);
+      if (before && after) {
+        const shift = before.sub(after).setY(0);
+        camera.position.add(shift);
+        controls.current.target.add(shift);
+      }
       controls.current.update();
       invalidate();
     }
@@ -261,19 +340,29 @@ function Camera({
       ref={controls}
       makeDefault
       enableDamping={!reduced}
-      dampingFactor={0.1}
+      dampingFactor={0.08}
       minZoom={overviewZoom}
       maxZoom={24}
-      zoomSpeed={1.65}
+      zoomSpeed={0.9}
+      panSpeed={0.55}
+      rotateSpeed={0.6}
       minPolarAngle={0.3}
       maxPolarAngle={1.1}
       onStart={() => {
         desired.current = null;
+        zoomGoal.current = null;
       }}
       onChange={() => invalidate()}
       target={[0, 0, 0]}
     />
   );
+}
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const zoomRay = new THREE.Raycaster();
+/** The ground point under a screen position (normalised device coordinates). */
+function groundUnder(camera: THREE.Camera, ndc: THREE.Vector2) {
+  zoomRay.setFromCamera(ndc, camera);
+  return zoomRay.ray.intersectPlane(groundPlane, new THREE.Vector3());
 }
 function Labels({ plots, ...props }: Props & { plots: Plot[] }) {
   const [zoom, setZoom] = useState(4.8);
@@ -303,7 +392,11 @@ function Labels({ plots, ...props }: Props & { plots: Plot[] }) {
                 props.snapshot.companies.find((c) => c.ticker === p.ticker)
                   ?.sector === props.focusedSector),
           )
-        : [];
+        : // Name the city's biggest companies as soon as the towers read
+          // as individual buildings, so the skyline is recognisable early.
+          zoom > 5.5 && !props.focusedSector
+          ? [...plots].sort((a, b) => b.height - a.height).slice(0, 8)
+          : [];
   return (
     <>
       {!props.focus &&
@@ -460,9 +553,30 @@ function CityScene(props: Props) {
     }
     return b;
   }, [plots]);
-  const night =
-    props.snapshot.market.session === "closed" ||
-    props.snapshot.market.session === "after-hours";
+  // Day and night follow the city's own sun at the snapshot's moment, in
+  // ten-minute steps: London at 08:30 is morning whatever Wall Street is
+  // doing. Whether the market is trading is shown by the landmarks and the
+  // header, not by the sky.
+  const sunStep =
+    Math.round(Date.parse(props.snapshot.generatedAt) / 600000) * 600000;
+  const { latitude, longitude } = props.city.geo;
+  const sun = useMemo(
+    () => sceneSun(sunStep, latitude, longitude),
+    [sunStep, latitude, longitude],
+  );
+  const night = sun.night;
+  const signals = useMemo(
+    () =>
+      marketSignals(
+        props.snapshot,
+        props.city.universe === "nasdaq100" ? "Nasdaq-100" : "S&P 500",
+      ),
+    [props.snapshot, props.city.universe],
+  );
+  // Landmarks a generated model is drawing; their simplified massing steps
+  // aside once the model has loaded. Reset per city.
+  const [modelled, setModelled] = useState<Set<string>>(() => new Set());
+  const onModelsReady = useCallback((ids: Set<string>) => setModelled(ids), []);
   const trailCompanies = useMemo(() => {
     const byMove = [...props.snapshot.companies].sort(
       (a, b) => Math.abs(b.changePercent) - Math.abs(a.changePercent),
@@ -601,7 +715,7 @@ function CityScene(props: Props) {
           bounds={bounds}
           lens={props.mapFeatures.lens}
           weather={weather}
-          minute={sessionMinute}
+          sun={sun}
           winter={winter}
           shadowKey={`${props.city.id}|${structure}|${JSON.stringify({ ...props.mapFeatures, lens: false })}`}
         />
@@ -628,6 +742,8 @@ function CityScene(props: Props) {
                   0,
                 ) / props.snapshot.companies.length
               }
+              modelled={modelled}
+              breadth={signals.breadth}
             />
           ) : (
             <>
@@ -643,9 +759,22 @@ function CityScene(props: Props) {
                   landmarks={props.city.landmarks}
                   season={props.season}
                   labels={props.mapFeatures.labels}
+                  modelled={modelled}
+                  signals={signals}
+                  animate={animate}
                 />
               )}
             </>
+          )}
+          {props.mapFeatures.civic && (
+            <LandmarkModels
+              key={props.city.id}
+              landmarks={props.city.landmarks}
+              signals={signals}
+              night={night}
+              animate={animate}
+              onReady={onModelsReady}
+            />
           )}
           {/* The ordinary city between the company lots. Drawn for every city
               from one generator, so a layout change cannot leave one of them

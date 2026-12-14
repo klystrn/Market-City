@@ -44,6 +44,7 @@ for (const city of cities) {
       landmarks: city.landmarks,
       districts: city.districts,
       maxBlocks: city.budget.fabric,
+      skyline: city.skyline,
     }),
   );
   writeFileSync(

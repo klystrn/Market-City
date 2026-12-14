@@ -10,6 +10,7 @@ import {
 import type { Snapshot, Catalyst } from "@/domain/types";
 import { money, pct } from "@/domain/analytics";
 import { encodeScenario } from "@/domain/scenarios";
+import { EXCHANGE_TZ, clockText, sessionLabel, zoned } from "@/domain/clock";
 import { useSavedScenarios } from "@/hooks/useSavedScenarios";
 function Slider({
   label,
@@ -18,6 +19,7 @@ function Slider({
   max,
   step = 1,
   suffix = "",
+  format,
   onChange,
 }: {
   label: string;
@@ -26,6 +28,7 @@ function Slider({
   max: number;
   step?: number;
   suffix?: string;
+  format?: (n: number) => string;
   onChange: (n: number) => void;
 }) {
   return (
@@ -33,7 +36,7 @@ function Slider({
       <span>
         {label}
         <output>
-          {value.toFixed(step < 1 ? 1 : 0)}
+          {format ? format(value) : value.toFixed(step < 1 ? 1 : 0)}
           {suffix}
         </output>
       </span>
@@ -70,6 +73,11 @@ export default function GodPanel({
     [event, setEvent] = useState<Catalyst["type"]>("EARNINGS"),
     [positive, setPositive] = useState(true);
   const [scenarioName, setScenarioName] = useState("");
+  // Where the slider starts when the clock is taken off live: the moment the
+  // snapshot already shows, so unticking changes nothing on screen.
+  const liveMinute =
+    Math.round(zoned(Date.parse(today.generatedAt), EXCHANGE_TZ).minute / 5) *
+    5;
   const [shareStatus, setShareStatus] = useState("");
   const {
     scenarios,
@@ -259,18 +267,37 @@ export default function GodPanel({
               step={0.1}
               onChange={(vix) => change({ ...settings, vix })}
             />
+            <label className="toggle-row">
+              Follow the real clock
+              <input
+                type="checkbox"
+                checked={settings.minute == null}
+                onChange={(e) =>
+                  change({
+                    ...settings,
+                    minute: e.target.checked ? null : liveMinute,
+                  })
+                }
+              />
+            </label>
             <Slider
-              label="Session minute (ET)"
-              value={settings.minute}
-              min={480}
-              max={1200}
+              label="Exchange time (ET)"
+              value={settings.minute ?? liveMinute}
+              min={0}
+              max={1435}
               step={5}
+              format={(m) =>
+                `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+              }
               onChange={(minute) => change({ ...settings, minute })}
             />
             <p className="fine-print">
-              {String(Math.floor(settings.minute / 60)).padStart(2, "0")}:
-              {String(settings.minute % 60).padStart(2, "0")} ET · Open 09:30 /
-              close 16:00 · simulated Sep 8 session
+              {clockText(Date.parse(today.generatedAt), EXCHANGE_TZ)} ET ·{" "}
+              {sessionLabel[today.market.session]} ·{" "}
+              {settings.minute == null
+                ? "following the real clock"
+                : "time set by hand"}
+              . Pre-market 04:00, open 09:30, close 16:00, after hours to 20:00.
             </p>
             <label className="field-label">
               Announce for {ticker}

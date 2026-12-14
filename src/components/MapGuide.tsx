@@ -1,6 +1,22 @@
 "use client";
 import { useEffect, useRef } from "react";
-export default function MapGuide() {
+import type { CityLandmark } from "@/domain/cities/types";
+import { roleLegend, type LandmarkRole } from "@/domain/landmark-signals";
+
+const roleOrder: LandmarkRole[] = [
+  "index",
+  "session",
+  "volume",
+  "breadth",
+  "earnings",
+  "volatility",
+];
+
+export default function MapGuide({
+  landmarks = [],
+}: {
+  landmarks?: CityLandmark[];
+}) {
   const guide = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const dismiss = (event: MouseEvent) => {
@@ -73,6 +89,26 @@ export default function MapGuide() {
           </dd>
         </div>
       </dl>
+      {landmarks.some((l) => l.role) && (
+        <>
+          <h3 className="map-guide-heading">Landmarks that read the market</h3>
+          <dl>
+            {roleOrder.map((role) => {
+              const named = landmarks.filter((l) => l.role === role);
+              if (!named.length) return null;
+              return (
+                <div key={role}>
+                  <dt>
+                    {roleLegend[role].title} ·{" "}
+                    {named.map((l) => l.name).join(", ")}
+                  </dt>
+                  <dd>{roleLegend[role].cue}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </>
+      )}
       <p>WASD / arrows move · Drag rotates · Scroll zooms.</p>
     </details>
   );

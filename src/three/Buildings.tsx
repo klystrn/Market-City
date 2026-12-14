@@ -390,7 +390,7 @@ interface Props {
   plots: Plot[];
   companies: Company[];
   dark: boolean;
-  /** The exchange session is closed or after-hours. */
+  /** The sun is down over this city (see domain/clock). */
   night: boolean;
   /** The renderer casts real shadows, so the painted drop shadows step aside. */
   realShadows?: boolean;

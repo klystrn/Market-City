@@ -1,5 +1,6 @@
 "use client";
 import type { RefObject } from "react";
+import { sessionLabel } from "@/domain/clock";
 import { ChevronDown, UserRound, ArrowUpRight, X } from "lucide-react";
 import type { Snapshot } from "@/domain/types";
 import type { Menu } from "./control-types";
@@ -63,7 +64,7 @@ export default function CityHeader({
         >
           <span className="session-dot" />
           {snapshot.market.dataStatus === "demo"
-            ? "Simulated data"
+            ? `Simulated · ${sessionLabel[snapshot.market.session]}`
             : snapshot.market.session === "regular"
               ? "Market open"
               : "Market snapshot"}

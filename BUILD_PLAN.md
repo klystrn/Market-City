@@ -62,7 +62,7 @@ The owner explicitly superseded the original no-disaster/no-prediction restricti
 Civic ideas: keep parks and conservatories seasonal scenery. Station platform lighting shows mean relative volume (not capital flows). A museum can later teach verified market history; do not invent historical exhibits as facts. Optional breadth gardens and earnings arrivals remain ideas, not implemented encodings.
 
 ## City identity and map controls (latest owner refinement)
-- [x] Central Commons Park enlarged to 50×40 world units, with open lawns, lake, fountain, amphitheater steps and perimeter trees. Existing company plots remain stable.
+- [x] Central Commons Park (now Yoyogi Park) enlarged to 50×40 world units, with open lawns, lake, fountain, amphitheater steps and perimeter trees. Existing company plots remain stable.
 - [x] No generated trees on Fuji; background tree coverage thinned with deterministic sampling.
 - [x] Farm and grain silo by Staples; shopping arcade by Consumer; bronze bull and flag-lined exchange promenade by Financials; orbital sculpture at the Technology gateway; SpaceX rocket exhibit on the industrial island. SpaceX has no invented quote or stock plot.
 - [x] Continuous glass shafts, tapered polygonal spires and twisting floor plates; glazed Microsoft, Meta, Tesla and Alphabet campuses. Larger signature details and Amazon courtyard conservatories improve recognition.
@@ -86,7 +86,7 @@ Civic ideas: keep parks and conservatories seasonal scenery. Station platform li
 - [x] Keyboard-accessible district directory: every sector and subsector street reachable without the 3D map, with arrow-key roving between entries.
 - [x] Optional sector-breadth gardens beside each sector's landmark, lusher when more of that sector's seeded companies are advancing.
 - [x] Selectable supply-chain connections: curated, illustrative ticker-pair relationships drawn as arcs between buildings when a company is selected; also listed as chips on its company card.
-- [x] Earnings arrivals board at Central Exchange Station, listing the soonest upcoming EARNINGS catalysts like a departures board.
+- [x] Earnings arrivals board at Central Exchange Station (now Tokyo Station), listing the soonest upcoming EARNINGS catalysts like a departures board.
 - [x] Intraday performance trails: a deterministic, seeded bridge-random-walk from the session open to the current price, rendered as a small ribbon beside the selected company and the day's biggest movers. Labeled illustrative — this offline demo has no real intraday feed.
 - [x] Optional volatility halos: a ground ring around each building sized and colored by trailing daily-return volatility.
 - [x] Side-by-side company comparison: add up to four companies from a card or the watchlist, compare price, change, market cap, volume and sector in one table.
@@ -376,3 +376,12 @@ the detail; what to carry forward:
    unlit: buildings were turned ninety degrees out, so their windows and
    shopfronts sat on the side walls. The rotation convention is now documented
    on the type rather than re-derived at each call site.
+
+### Real landmarks, real clock (owner follow-up)
+
+- [x] The sky follows each city's own sun, from its latitude and longitude. The market session follows real New York exchange hours (pre-market 04:00, open 09:30–16:00, after hours to 20:00, weekends closed). The demo's dates are shifted to today, so catalysts and earnings stay in the future.
+- [x] 21 Higgsfield-generated landmark models, one per famous building, replace the generic shapes (see `public/models/landmarks/README.md`). Big Ben & Westminster added to London. Tokyo's landmarks now use their real names (Tokyo Tower, Tokyo Stock Exchange, Shibuya Scramble Square, Toyosu Market, Yoyogi Park).
+- [x] Landmarks read the market: index lights (Empire State, Canary Wharf, Tokyo Tower), trading clock (Grand Central, Big Ben, TSE), volume wheel (Coney Island, London Eye), breadth parks (Central/Prospect, Hyde/Regent's, Yoyogi), earnings floodlights on stadiums, and a volatility beacon (One WTC, the Gherkin). The Guide lists each city's readings.
+- [x] Ordinary buildings rise towards the real business districts (Midtown and FiDi, the City and Canary Wharf, Marunouchi and Shibuya) and stay low-rise elsewhere.
+- [x] Calmer controls: slower panning, and a smooth wheel and pinch zoom that eases towards the cursor.
+- [x] The biggest companies are named as soon as their towers read as single buildings.

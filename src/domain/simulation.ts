@@ -1,9 +1,15 @@
 import type { Snapshot, Catalyst } from "./types";
+import { EXCHANGE_TZ, atExchangeMinute, sessionAt, zoned } from "./clock";
 export interface GodSettings {
   index: number | null;
   sectors: Record<string, number>;
   companies: Record<string, number>;
-  minute: number;
+  /**
+   * Exchange-clock minute (ET) of the simulated moment, or null to follow the
+   * real clock: the session, the sky and the city lights then match the time
+   * it actually is.
+   */
+  minute: number | null;
   volume: number;
   vix: number;
   effects: boolean;
@@ -13,7 +19,7 @@ export const defaultGod = (): GodSettings => ({
   index: null,
   sectors: {},
   companies: {},
-  minute: 695,
+  minute: null,
   volume: 1,
   vix: 17.6,
   effects: true,
@@ -23,10 +29,64 @@ const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : 0));
 export const isFire = (change: number) => change < -10;
 export const isEarthquake = (change: number) => change <= -5;
-export function applyGod(base: Snapshot, settings: GodSettings): Snapshot {
-  const minute = clamp(settings.minute, 480, 1200);
-  // Fixed September simulation date uses EDT (UTC−4); this is not a live exchange clock.
-  const updatedAt = new Date(Date.UTC(2026, 8, 8, 4, minute)).toISOString();
+// Before the browser has a clock (prerender, tests) the simulation stands on a
+// fixed mid-session moment, so the first paint is deterministic.
+const FALLBACK_DAY = Date.UTC(2026, 8, 8, 16);
+const FALLBACK_MINUTE = 695;
+/**
+ * `now` is the real time; omitted, the fixed fallback day is used. With a
+ * minute set the simulation stands at that exchange minute on `now`'s day,
+ * otherwise at `now` itself.
+ */
+// The seeded demo is written around one session (8 September 2026): its price
+// history ends there and its earnings dates and headlines sit a few days
+// either side. Following the real clock moves that whole calendar forward by
+// whole days, so "earnings in two days" still means two days from the day on
+// screen rather than a date three months in the past.
+function exchangeDay(ms: number) {
+  const z = zoned(ms, EXCHANGE_TZ);
+  return Date.UTC(z.year, z.month - 1, z.day) / 86400000;
+}
+const shifted = new WeakMap<Snapshot, Map<number, Snapshot>>();
+function shiftDays(base: Snapshot, days: number): Snapshot {
+  if (!days) return base;
+  let cache = shifted.get(base);
+  if (!cache) shifted.set(base, (cache = new Map()));
+  const hit = cache.get(days);
+  if (hit) return hit;
+  const move = (iso: string) =>
+    new Date(Date.parse(iso) + days * 86400000).toISOString();
+  const moveDay = (day: string) => move(`${day}T00:00:00.000Z`).slice(0, 10);
+  const result: Snapshot = {
+    ...base,
+    companies: base.companies.map((c) => ({
+      ...c,
+      history: c.history.map((h) => ({ ...h, date: moveDay(h.date) })),
+    })),
+    news: base.news.map((n) => ({ ...n, publishedAt: move(n.publishedAt) })),
+    catalysts: base.catalysts.map((c) => ({ ...c, date: move(c.date) })),
+  };
+  cache.clear();
+  cache.set(days, result);
+  return result;
+}
+export function applyGod(
+  demo: Snapshot,
+  settings: GodSettings,
+  now?: number,
+): Snapshot {
+  const instant =
+    settings.minute == null
+      ? (now ?? atExchangeMinute(FALLBACK_DAY, FALLBACK_MINUTE))
+      : atExchangeMinute(
+          now ?? FALLBACK_DAY,
+          Math.round(clamp(settings.minute, 0, 1439)),
+        );
+  const updatedAt = new Date(instant).toISOString();
+  const base = shiftDays(
+    demo,
+    exchangeDay(instant) - exchangeDay(Date.parse(demo.generatedAt)),
+  );
   const provenance = {
     source: "God · fictional simulation",
     dataStatus: "demo" as const,
@@ -64,14 +124,7 @@ export function applyGod(base: Snapshot, settings: GodSettings): Snapshot {
         (base.market.indexPrice / (1 + base.market.indexChange / 100)) *
         (1 + indexChange / 100),
       vix: clamp(settings.vix, 9, 80),
-      session:
-        minute < 570
-          ? "pre-market"
-          : minute < 960
-            ? "regular"
-            : minute < 1200
-              ? "after-hours"
-              : "closed",
+      session: sessionAt(instant),
     },
     news: [
       ...settings.events.map((e, i) => ({

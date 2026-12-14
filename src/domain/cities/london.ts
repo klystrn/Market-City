@@ -55,7 +55,10 @@ export const zoneMid = (rank: number) => zoneInner(rank) + ZONE_WIDTH / 2;
 export const LONDON_RADIUS = zoneOuter(ZONE_COUNT);
 /** Which zone a distance from the centre falls in, clamped to the built city. */
 export const zoneOf = (radius: number) =>
-  Math.min(ZONE_COUNT, Math.max(1, Math.ceil((radius - CENTRE_RADIUS) / ZONE_WIDTH)));
+  Math.min(
+    ZONE_COUNT,
+    Math.max(1, Math.ceil((radius - CENTRE_RADIUS) / ZONE_WIDTH)),
+  );
 // Clockwise from due east, matching the screen frame (+x east, +z south).
 const bearings: Record<string, number> = {
   financials: 0,
@@ -135,8 +138,28 @@ const rawLandmarks: CityLandmark[] = [
     radius: 7,
     kind: "bridge",
     rotation: Math.PI / 2,
+    model: { file: "tower-bridge" },
   },
-  { id: "london-eye", name: "London Eye", x: 2, z: 18, radius: 6, kind: "wheel" },
+  {
+    id: "london-eye",
+    name: "London Eye",
+    x: 2,
+    z: 18,
+    radius: 6,
+    kind: "wheel",
+    role: "volume",
+  },
+  {
+    id: "big-ben",
+    name: "Big Ben & Westminster",
+    x: -5,
+    z: 8,
+    radius: 3,
+    kind: "tower",
+    height: 15,
+    role: "session",
+    model: { file: "big-ben" },
+  },
   {
     id: "buckingham",
     name: "Buckingham Palace",
@@ -144,8 +167,17 @@ const rawLandmarks: CityLandmark[] = [
     z: 7,
     radius: 6,
     kind: "palace",
+    model: { file: "buckingham" },
   },
-  { id: "st-pauls", name: "St Paul's Cathedral", x: 20, z: 3, radius: 5, kind: "dome" },
+  {
+    id: "st-pauls",
+    name: "St Paul's Cathedral",
+    x: 20,
+    z: 3,
+    radius: 5,
+    kind: "dome",
+    model: { file: "st-pauls" },
+  },
   {
     id: "gherkin",
     name: "The Gherkin",
@@ -155,6 +187,8 @@ const rawLandmarks: CityLandmark[] = [
     kind: "tower",
     height: 18,
     sector: "financials",
+    role: "volatility",
+    model: { file: "gherkin" },
   },
   {
     id: "canary-wharf",
@@ -164,6 +198,8 @@ const rawLandmarks: CityLandmark[] = [
     radius: 8,
     kind: "tower",
     height: 26,
+    role: "index",
+    model: { file: "canary-wharf" },
   },
   {
     id: "hyde-park",
@@ -174,6 +210,7 @@ const rawLandmarks: CityLandmark[] = [
     width: 28,
     depth: 18,
     kind: "park",
+    role: "breadth",
   },
   {
     id: "regents-park",
@@ -184,6 +221,7 @@ const rawLandmarks: CityLandmark[] = [
     width: 22,
     depth: 16,
     kind: "park",
+    role: "breadth",
   },
   {
     id: "british-museum",
@@ -194,7 +232,14 @@ const rawLandmarks: CityLandmark[] = [
     kind: "museum",
     sector: "healthcare",
   },
-  { id: "tate-modern", name: "Tate Modern", x: 14, z: 19, radius: 5, kind: "museum" },
+  {
+    id: "tate-modern",
+    name: "Tate Modern",
+    x: 14,
+    z: 19,
+    radius: 5,
+    kind: "museum",
+  },
   {
     id: "kings-cross",
     name: "King's Cross",
@@ -212,6 +257,7 @@ const rawLandmarks: CityLandmark[] = [
     z: -36,
     radius: 8,
     kind: "arena",
+    role: "earnings",
   },
   {
     id: "greenwich",
@@ -229,6 +275,7 @@ const rawLandmarks: CityLandmark[] = [
     radius: 6,
     kind: "terminal",
     sector: "energy",
+    model: { file: "battersea" },
   },
 ];
 // A landmark building standing on a wedge's centre line would take the lot the
@@ -305,10 +352,7 @@ function zoneSlots(rank: number) {
   const arc = usableAngle(radius) * radius;
   const count = Math.max(1, Math.floor(arc / SPACING));
   const step = SPACING / radius;
-  return Array.from(
-    { length: count },
-    (_, i) => (i - (count - 1) / 2) * step,
-  );
+  return Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * step);
 }
 export function createLondonPlots(companies: Company[]): Plot[] {
   const plots: Plot[] = [];
@@ -438,7 +482,10 @@ export function londonRoads(plots: Plot[] = []): Road[] {
     const neighbours = sectorOrder.filter(
       (other) =>
         Math.abs(
-          Math.atan2(Math.sin(rad(bearings[other]) - a), Math.cos(rad(bearings[other]) - a)),
+          Math.atan2(
+            Math.sin(rad(bearings[other]) - a),
+            Math.cos(rad(bearings[other]) - a),
+          ),
         ) <
         WEDGE * 0.75,
     );
@@ -521,9 +568,7 @@ export const london: CityDefinition = {
     thames
       .map(([x, z]): Point => [x, z - THAMES_HALF_WIDTH])
       .concat(
-        thames
-          .map(([x, z]): Point => [x, z + THAMES_HALF_WIDTH])
-          .reverse(),
+        thames.map(([x, z]): Point => [x, z + THAMES_HALF_WIDTH]).reverse(),
       ),
   ],
   roads: londonRoads,
@@ -532,8 +577,21 @@ export const london: CityDefinition = {
   bakedLayout,
   bakedFabric,
   // Measured 133 lots, 16 landmarks, 144 road segments, 26 labels.
-  budget: { lots: 180, landmarks: 24, roadSegments: 220, labels: 60, fabric: 520 },
+  budget: {
+    lots: 180,
+    landmarks: 24,
+    roadSegments: 220,
+    labels: 60,
+    fabric: 520,
+  },
   surround: "land",
+  // The City's towers round St Paul's and the Gherkin, and Canary Wharf;
+  // the West End and the suburbs stay low, as London's height rules keep them.
+  skyline: [
+    { x: 25, z: 2, radius: 15, lift: 1.1 },
+    { x: 62, z: 16, radius: 11, lift: 1.3 },
+  ],
+  geo: { latitude: 51.51, longitude: -0.13, timeZone: "Europe/London" },
   camera: {
     offset: [250, 275, 300],
     target: [6, 0, 4],

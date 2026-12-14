@@ -4,6 +4,7 @@ import MapGuide from "./MapGuide";
 import { type MapFeatures } from "@/domain/map-features";
 import GodPanel from "./GodPanel";
 import { applyGod, defaultGod, tomorrowSnapshot } from "@/domain/simulation";
+import { EXCHANGE_TZ, clockText } from "@/domain/clock";
 import ViewControls from "./ViewControls";
 import { japanSeason, seasonNames, type SeasonMode } from "@/domain/seasons";
 import CommandBar from "./CommandBar";
@@ -151,7 +152,10 @@ function MarketCityView({
     );
   const [god, setGod] = useState(defaultGod);
   const [tomorrow, setTomorrow] = useState<-1 | 0 | 1 | null>(null);
-  const today = useMemo(() => applyGod(demo, god), [demo, god]);
+  const today = useMemo(
+    () => applyGod(demo, god, now || undefined),
+    [demo, god, now],
+  );
   const simulated = useMemo(
     () => (tomorrow === null ? today : tomorrowSnapshot(today, tomorrow)),
     [today, tomorrow],
@@ -617,7 +621,7 @@ function MarketCityView({
           </button>
         </div>
       )}
-      {!listMode && <MapGuide />}
+      {!listMode && <MapGuide landmarks={city.landmarks} />}
       {deep && (
         <button
           className="glass back-city"
@@ -896,12 +900,14 @@ function MarketCityView({
             : "WASD / arrows to pan · Drag to orbit · Scroll to zoom"}
         </span>
         <span>
+          {city.geo.timeZone !== EXCHANGE_TZ &&
+            `${city.name} ${clockText(Date.parse(snapshot.generatedAt), city.geo.timeZone)} · `}
           {new Date(snapshot.generatedAt).toLocaleString("en-US", {
             month: "short",
             day: "numeric",
             hour: "2-digit",
             minute: "2-digit",
-            timeZone: "America/New_York",
+            timeZone: EXCHANGE_TZ,
           })}{" "}
           ET
         </span>

@@ -149,25 +149,3 @@ export function marketWeather(
     label: base + note,
   };
 }
-
-/*
- * Sun position from the exchange clock (minutes after midnight, New York).
- * Rises over the open, stands highest at midday, sets around the close; the
- * azimuth swings east (+x) to west (-x) across the south (+z). Returns a unit direction towards the sun and
- * a warmth in [0, 1] (1 = low golden light).
- */
-export function sunFor(minute: number) {
-  const t = clamp01((minute - 420) / (1080 - 420)); // 07:00 → 18:00
-  const elevation = 0.22 + 0.9 * Math.sin(Math.PI * t); // radians
-  const azimuth = -Math.PI * 0.85 + Math.PI * 0.7 * t; // east → west, south side
-  const y = Math.sin(elevation),
-    h = Math.cos(elevation);
-  return {
-    direction: [-h * Math.cos(azimuth), y, -h * Math.sin(azimuth)] as [
-      number,
-      number,
-      number,
-    ],
-    warmth: clamp01(1 - Math.sin(Math.PI * t) * 1.6),
-  };
-}

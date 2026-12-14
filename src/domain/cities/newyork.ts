@@ -6,7 +6,12 @@ import { massing } from "../massing";
 import { sectorIdentities } from "../sectors";
 import { subsectors } from "../subsectors";
 import { formFor } from "../forms";
-import type { CityDefinition, CityDistrict, CityLandmark, CityTier } from "./types";
+import type {
+  CityDefinition,
+  CityDistrict,
+  CityLandmark,
+  CityTier,
+} from "./types";
 // New York City — S&P 500.
 //
 // Five boroughs carry market-cap tiers, neighbourhoods carry sectors and streets
@@ -213,6 +218,7 @@ export const newYorkLandmarks: CityLandmark[] = [
     width: 15,
     depth: 42,
     kind: "park",
+    role: "breadth",
   },
   {
     id: "empire-state",
@@ -222,6 +228,8 @@ export const newYorkLandmarks: CityLandmark[] = [
     radius: 3,
     kind: "spire",
     height: 34,
+    role: "index",
+    model: { file: "empire-state" },
   },
   {
     id: "chrysler",
@@ -231,6 +239,7 @@ export const newYorkLandmarks: CityLandmark[] = [
     radius: 3,
     kind: "spire",
     height: 27,
+    model: { file: "chrysler" },
   },
   {
     id: "one-wtc",
@@ -241,6 +250,8 @@ export const newYorkLandmarks: CityLandmark[] = [
     kind: "spire",
     height: 40,
     sector: "financials",
+    role: "volatility",
+    model: { file: "one-wtc" },
   },
   {
     id: "liberty",
@@ -250,6 +261,7 @@ export const newYorkLandmarks: CityLandmark[] = [
     radius: 5,
     kind: "statue",
     height: 12,
+    model: { file: "liberty" },
   },
   {
     id: "brooklyn-bridge",
@@ -258,6 +270,7 @@ export const newYorkLandmarks: CityLandmark[] = [
     z: 76,
     radius: 9,
     kind: "bridge",
+    model: { file: "brooklyn-bridge" },
   },
   {
     id: "grand-central",
@@ -267,8 +280,18 @@ export const newYorkLandmarks: CityLandmark[] = [
     radius: 4,
     kind: "terminal",
     sector: "communications",
+    role: "session",
+    model: { file: "grand-central" },
   },
-  { id: "met", name: "The Met", x: 7, z: -8, radius: 4, kind: "museum" },
+  {
+    id: "met",
+    name: "The Met",
+    x: 7,
+    z: -8,
+    radius: 4,
+    kind: "museum",
+    model: { file: "met" },
+  },
   {
     id: "moma",
     name: "Museum of Modern Art",
@@ -296,6 +319,8 @@ export const newYorkLandmarks: CityLandmark[] = [
     radius: 8,
     kind: "arena",
     sector: "materials",
+    role: "earnings",
+    model: { file: "yankee" },
   },
   {
     id: "citi-field",
@@ -305,6 +330,7 @@ export const newYorkLandmarks: CityLandmark[] = [
     radius: 10,
     kind: "arena",
     sector: "staples",
+    role: "earnings",
   },
   {
     id: "coney",
@@ -314,6 +340,7 @@ export const newYorkLandmarks: CityLandmark[] = [
     radius: 6,
     kind: "wheel",
     sector: "utilities",
+    role: "volume",
   },
   {
     id: "prospect-park",
@@ -325,6 +352,7 @@ export const newYorkLandmarks: CityLandmark[] = [
     depth: 20,
     kind: "park",
     sector: "realestate",
+    role: "breadth",
   },
   {
     id: "si-ferry",
@@ -342,16 +370,21 @@ export const newYorkLandmarks: CityLandmark[] = [
     z: 56,
     radius: 4,
     kind: "museum",
+    model: { file: "wsq-arch" },
   },
 ];
 // Real buildings that stand in for their occupant. Identity cue only: this is
 // not a claim about ownership, tenancy or headquarters location.
-export const newYorkPins: { ticker: string; name: string; x: number; z: number }[] =
-  [
-    { ticker: "JPM", name: "270 Park Avenue", x: 19, z: 16 },
-    { ticker: "AAPL", name: "Apple Fifth Avenue", x: 18, z: 8 },
-    { ticker: "GOOGL", name: "St John's Terminal", x: -9, z: 58 },
-  ];
+export const newYorkPins: {
+  ticker: string;
+  name: string;
+  x: number;
+  z: number;
+}[] = [
+  { ticker: "JPM", name: "270 Park Avenue", x: 19, z: 16 },
+  { ticker: "AAPL", name: "Apple Fifth Avenue", x: 18, z: 8 },
+  { ticker: "GOOGL", name: "St John's Terminal", x: -9, z: 58 },
+];
 const pinned = new Map(newYorkPins.map((p) => [p.ticker, p]));
 export function createNewYorkPlots(companies: Company[]): Plot[] {
   const plots: Plot[] = [];
@@ -414,8 +447,14 @@ export function newYorkRoads(): Road[] {
       roads.push({
         id: `${district.id}-avenue-${side}`,
         points: [
-          [district.x + (side * district.width) / 2 - side * 1.5, district.z - district.depth / 2 - 3],
-          [district.x + (side * district.width) / 2 - side * 1.5, district.z + district.depth / 2 + 3],
+          [
+            district.x + (side * district.width) / 2 - side * 1.5,
+            district.z - district.depth / 2 - 3,
+          ],
+          [
+            district.x + (side * district.width) / 2 - side * 1.5,
+            district.z + district.depth / 2 + 3,
+          ],
         ],
         width: 2.4,
       });
@@ -504,11 +543,24 @@ export const newYork: CityDefinition = {
   bakedLayout,
   bakedFabric,
   // Measured 133 lots, 16 landmarks, 61 road segments, 30 labels.
-  budget: { lots: 180, landmarks: 24, roadSegments: 140, labels: 60, fabric: 460 },
+  budget: {
+    lots: 180,
+    landmarks: 24,
+    roadSegments: 140,
+    labels: 60,
+    fabric: 460,
+  },
   surround: "sea",
   // Opens over the Hudson looking east-south-east down the built length of
   // Manhattan, which puts Queens across the East River and Brooklyn beyond the
   // bridges in the background rather than beside the island.
+  // Midtown around the Empire State and Chrysler, and the Financial District
+  // under One World Trade: the two peaks of the real Manhattan skyline.
+  skyline: [
+    { x: 6, z: 25, radius: 24, lift: 1.1 },
+    { x: -3, z: 62, radius: 15, lift: 1.2 },
+  ],
+  geo: { latitude: 40.71, longitude: -74.0, timeZone: "America/New_York" },
   camera: {
     offset: [-250, 200, -92],
     target: [40, 0, 39],

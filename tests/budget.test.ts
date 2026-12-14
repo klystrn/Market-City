@@ -43,6 +43,7 @@ function measure(city: (typeof cities)[number]) {
       landmarks: city.landmarks,
       districts: city.districts,
       maxBlocks: city.budget.fabric,
+      skyline: city.skyline,
     }).blocks.length,
   };
 }

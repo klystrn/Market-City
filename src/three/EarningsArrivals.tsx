@@ -1,7 +1,7 @@
 import { Html } from "@react-three/drei";
 import type { Catalyst } from "@/domain/types";
 import { X } from "lucide-react";
-// A departures-board style readout at the Central Exchange Station, listing
+// A departures-board style readout at the Tokyo Station, listing
 // the soonest upcoming earnings dates like train arrivals.
 export default function EarningsArrivals({
   catalysts,

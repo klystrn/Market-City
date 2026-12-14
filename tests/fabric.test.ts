@@ -26,6 +26,7 @@ function build(city: (typeof cities)[number]) {
       landmarks: city.landmarks,
       districts: city.districts,
       maxBlocks: city.budget.fabric,
+      skyline: city.skyline,
     }),
   };
 }
@@ -140,6 +141,7 @@ test("the baked fabric matches what the generator would build", () => {
       landmarks: city.landmarks,
       districts: city.districts,
       maxBlocks: city.budget.fabric,
+      skyline: city.skyline,
     };
     assert.ok(city.bakedFabric, `${city.id} ships no baked fabric`);
     assert.equal(
