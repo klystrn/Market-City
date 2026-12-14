@@ -10,7 +10,8 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { HorizontalTiltShiftShader } from "three/examples/jsm/shaders/HorizontalTiltShiftShader.js";
 import { VerticalTiltShiftShader } from "three/examples/jsm/shaders/VerticalTiltShiftShader.js";
 import type { QualityTier } from "./PerformanceMonitor";
-import { sunFor, type WeatherState } from "@/domain/weather";
+import type { WeatherState } from "@/domain/weather";
+import type { SceneSun } from "@/domain/clock";
 
 /*
  * Light, shadow and lens for the city: what turns flat-shaded massing into
@@ -45,8 +46,8 @@ interface Props {
   /** Miniature-lens depth of field. */
   lens: boolean;
   weather: WeatherState;
-  /** Exchange-clock minute (New York); places the sun. */
-  minute: number;
+  /** The city's own sun at this moment, from its latitude and clock. */
+  sun: SceneSun;
   winter: boolean;
 }
 
@@ -157,19 +158,18 @@ export default function Realism({
   bounds,
   shadowKey,
   weather,
-  minute,
+  sun,
   winter,
 }: Props) {
   // Renderer objects are read inside effects and frames, never captured from
   // render, so the React compiler sees no mutation of hook values.
   const get = useThree((s) => s.get);
-  // The sun follows the exchange clock in ten-minute steps (each step
-  // redraws the shadow map and the reflection sky, so not every tick).
-  const step = Math.round(minute / 10) * 10;
-  const sun = useMemo(() => sunFor(step), [step]);
+  // The caller steps the sun in ten-minute increments (each step redraws
+  // the shadow map and the reflection sky, so not every tick).
+  const [sx, sy, sz] = sun.direction;
   const sunDir = useMemo(
-    () => (night ? NIGHT_SUN : new THREE.Vector3(...sun.direction)),
-    [night, sun],
+    () => (night ? NIGHT_SUN : new THREE.Vector3(sx, sy, sz)),
+    [night, sx, sy, sz],
   );
   const warmth = night ? 0 : sun.warmth;
   const shadows = tier < 2;

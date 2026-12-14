@@ -5,6 +5,22 @@ import { Html } from "@react-three/drei";
 import type { CityLandmark } from "@/domain/cities/types";
 import { seasonPalette, type Season } from "@/domain/seasons";
 import { Boxes, cylinder, treeGeometry, type Part } from "./SceneryParts";
+import {
+  landmarkReading,
+  parkBreadth,
+  wheelSpeed,
+  type MarketSignals,
+} from "@/domain/landmark-signals";
+/**
+ * A breadth park's lawn: lush when most companies rise, straw when most fall.
+ * Deliberately a green-to-straw ramp rather than green-to-red, so a park never
+ * reads as a company's daily move.
+ */
+export function breadthLawn(ratio: number, winter: boolean) {
+  const dry = new THREE.Color(winter ? "#cfcbb4" : "#c4bb83");
+  const lush = new THREE.Color(winter ? "#c4d6bf" : "#74b86a");
+  return "#" + dry.lerp(lush, Math.min(1, Math.max(0, ratio))).getHexString();
+}
 // Simplified low-poly massing for the recognizable places in London and New
 // York. These are silhouettes that read at a glance, not architectural
 // reproductions, and none of them carries a market encoding.
@@ -53,39 +69,57 @@ function Beam({
     </mesh>
   );
 }
-function Wheel({ landmark }: { landmark: CityLandmark }) {
+function Wheel({
+  landmark,
+  rpm = 0,
+}: {
+  landmark: CityLandmark;
+  /** Revolutions per minute; a volume wheel turns with trading volume. */
+  rpm?: number;
+}) {
   const r = landmark.radius;
+  const rim = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (rim.current && rpm)
+      rim.current.rotation.x += (dt * rpm * Math.PI * 2) / 60;
+  });
   return (
     <group position={[landmark.x, GROUND + r * 0.95, landmark.z]}>
-      <mesh rotation={[0, Math.PI / 2, 0]}>
-        <torusGeometry args={[r * 0.9, r * 0.07, 8, 26]} />
-        <meshStandardMaterial color="#c9d6dc" metalness={0.4} roughness={0.4} />
-      </mesh>
-      {Array.from({ length: 8 }, (_, i) => (
-        <mesh
-          geometry={unitBox}
-          key={`spoke-${i}`}
-          rotation={[(i / 8) * Math.PI, Math.PI / 2, 0]}
-          scale={[0.06, r * 1.8, 0.06]}
-        >
-          <meshStandardMaterial color="#dbe4e7" />
+      <group ref={rim}>
+        <mesh rotation={[0, Math.PI / 2, 0]}>
+          <torusGeometry args={[r * 0.9, r * 0.07, 8, 26]} />
+          <meshStandardMaterial
+            color="#c9d6dc"
+            metalness={0.4}
+            roughness={0.4}
+          />
         </mesh>
-      ))}
-      {/* Rim capsules, the detail that actually reads as "Ferris wheel" rather
-          than "ring on a stick" at a glance. */}
-      {Array.from({ length: 16 }, (_, i) => {
-        const a = (i / 16) * Math.PI * 2;
-        return (
+        {Array.from({ length: 8 }, (_, i) => (
           <mesh
             geometry={unitBox}
-            key={`pod-${i}`}
-            position={[Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, 0]}
-            scale={[0.34, 0.24, 0.26]}
+            key={`spoke-${i}`}
+            rotation={[(i / 8) * Math.PI, Math.PI / 2, 0]}
+            scale={[0.06, r * 1.8, 0.06]}
           >
-            <meshStandardMaterial color="#f2f6f2" />
+            <meshStandardMaterial color="#dbe4e7" />
           </mesh>
-        );
-      })}
+        ))}
+        {/* Rim capsules, the detail that actually reads as "Ferris wheel" rather
+          than "ring on a stick" at a glance. */}
+        {Array.from({ length: 16 }, (_, i) => {
+          const a = (i / 16) * Math.PI * 2;
+          return (
+            <mesh
+              geometry={unitBox}
+              key={`pod-${i}`}
+              position={[Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, 0]}
+              scale={[0.34, 0.24, 0.26]}
+            >
+              <meshStandardMaterial color="#f2f6f2" />
+            </mesh>
+          );
+        })}
+      </group>
       <mesh
         geometry={unitBox}
         position={[0, -r * 0.95, 0]}
@@ -959,10 +993,17 @@ export default function CityLandmarks({
   landmarks,
   season,
   labels,
+  modelled,
+  signals,
+  animate,
 }: {
   landmarks: CityLandmark[];
   season: Season;
   labels: boolean;
+  /** Landmarks a generated model is already drawing (see LandmarkModels). */
+  modelled: Set<string>;
+  signals: MarketSignals;
+  animate: boolean;
 }) {
   const palette = seasonPalette[season];
   const [showAllLabels, setShowAllLabels] = useState(false);
@@ -986,7 +1027,12 @@ export default function CityLandmarks({
       lawns.push({
         position: [l.x, 1.12, l.z],
         scale: [w, 0.15, d],
-        color: season === "winter" ? "#cdd6c4" : "#86bb78",
+        color:
+          l.role === "breadth"
+            ? breadthLawn(parkBreadth(l, signals), season === "winter")
+            : season === "winter"
+              ? "#cdd6c4"
+              : "#86bb78",
       });
       if (l.kind === "park") {
         // A crossing pair of paths, the one cue every real park shares.
@@ -1040,7 +1086,7 @@ export default function CityLandmarks({
       }
     }
     return { lawns, crowns, trunks, paths };
-  }, [landmarks, season, palette]);
+  }, [landmarks, season, palette, signals]);
   const ponds = useMemo(() => {
     const items: {
       key: string;
@@ -1089,12 +1135,22 @@ export default function CityLandmarks({
       {landmarks.map((l) => {
         // The company's own building already stands here; a second unrelated
         // shape on top of it would just overlap.
-        if (l.ticker) return null;
+        if (l.ticker || modelled.has(l.id)) return null;
         const Bespoke = BESPOKE[l.id];
         if (Bespoke) return <Bespoke key={l.id} landmark={l} />;
         switch (l.kind) {
           case "wheel":
-            return <Wheel key={l.id} landmark={l} />;
+            return (
+              <Wheel
+                key={l.id}
+                landmark={l}
+                rpm={
+                  l.role === "volume" && animate
+                    ? wheelSpeed(signals.volume)
+                    : 0
+                }
+              />
+            );
           case "bridge":
             return <SuspensionBridge key={l.id} landmark={l} />;
           case "statue":
@@ -1126,17 +1182,27 @@ export default function CityLandmarks({
           streets, so the overview stays legible. */}
       {labels &&
         landmarks
-          .filter((l) => l.sector && l.radius >= (showAllLabels ? 4 : 7))
-          .map((l) => (
-            <Html
-              key={l.id}
-              position={[l.x, (l.height ?? l.radius * 1.6) + 2.4, l.z]}
-              center
-              zIndexRange={[3, 0]}
-            >
-              <span className="landmark-label">{l.name}</span>
-            </Html>
-          ))}
+          .filter(
+            (l) =>
+              (l.role && showAllLabels) ||
+              (l.sector && l.radius >= (showAllLabels ? 4 : 7)),
+          )
+          .map((l) => {
+            const reading = showAllLabels ? landmarkReading(l, signals) : null;
+            return (
+              <Html
+                key={l.id}
+                position={[l.x, (l.height ?? l.radius * 1.6) + 2.4, l.z]}
+                center
+                zIndexRange={[3, 0]}
+              >
+                <span className="landmark-label">
+                  {l.name}
+                  {reading && <small>{reading}</small>}
+                </span>
+              </Html>
+            );
+          })}
     </group>
   );
 }

@@ -147,8 +147,7 @@ export default function UrbanFabric({
   season: Season;
   dark: boolean;
   /**
-   * The exchange session is closed or after-hours. This is the app's existing
-   * notion of time of day, and the honest one to light the city by: `dark` here
+   * The sun is down over this city (see domain/clock). Not `dark`: that one
    * means the market is *down*, so lighting the windows from it would make a
    * falling index look like nightfall.
    */
@@ -167,6 +166,7 @@ export default function UrbanFabric({
         landmarks: city.landmarks,
         districts: city.districts,
         maxBlocks: city.budget.fabric,
+        skyline: city.skyline,
       }),
     [city, plots],
   );

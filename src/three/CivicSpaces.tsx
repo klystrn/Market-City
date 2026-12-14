@@ -3,6 +3,7 @@ import { Boxes, cylinder, treeGeometry, type Part } from "./SceneryParts";
 import { civicSites } from "@/domain/civic";
 import { seasonPalette, type Season } from "@/domain/seasons";
 import type { MapFeatures } from "@/domain/map-features";
+import { breadthLawn } from "./CityLandmarks";
 
 /* Lawn colours among the park parts; these take the grass plate. */
 const LAWNS = new Set(["#81b777", "#779e69"]);
@@ -10,11 +11,18 @@ export default function CivicSpaces({
   season,
   relativeVolume,
   features,
+  modelled,
+  breadth,
 }: {
   season: Season;
   relativeVolume: number;
   features: MapFeatures;
+  /** Civic site ids a generated model is drawing instead. */
+  modelled: Set<string>;
+  /** Share of companies advancing: Yoyogi Park's lawn follows it. */
+  breadth: number;
 }) {
+  const lawn = breadthLawn(breadth, season === "winter");
   const parts = useMemo(() => {
     const parks: Part[] = [],
       civic: Part[] = [],
@@ -33,7 +41,7 @@ export default function CivicSpaces({
     ) => list.push({ position: [x, y, z], scale: [w, h, d], color });
     const [park, museum, garden, station] = civicSites;
     // A full city block of open lawn; the existing elevated rail crosses its eastern promenade.
-    add(parks, park.x, 1.12, park.z, 50, 0.15, 40, "#81b777");
+    add(parks, park.x, 1.12, park.z, 50, 0.15, 40, lawn);
     for (const z of [-18, 18])
       add(parks, park.x, 1.24, park.z + z, 48, 0.08, 1.6, "#eedbbc");
     for (const x of [-23, 23])
@@ -81,42 +89,51 @@ export default function CivicSpaces({
         "#f9edcf",
       );
     add(parks, garden.x, 1.12, garden.z, 12, 0.2, 12, "#779e69");
-    add(transit, station.x, 4.25, station.z, 13, 0.3, 12, "#d4bb94");
-    add(transit, station.x, 7, station.z, 13, 0.4, 12, "#528d9b");
-    for (const x of [-5, 5])
-      for (const z of [-4, 4])
-        add(
-          transit,
-          station.x + x,
-          5.5,
-          station.z + z,
-          0.4,
-          2.5,
-          0.4,
-          "#e7d9c3",
-        );
+    const stationModel = modelled.has("station");
+    if (!stationModel) {
+      add(transit, station.x, 4.25, station.z, 13, 0.3, 12, "#d4bb94");
+      add(transit, station.x, 7, station.z, 13, 0.4, 12, "#528d9b");
+      for (const x of [-5, 5])
+        for (const z of [-4, 4])
+          add(
+            transit,
+            station.x + x,
+            5.5,
+            station.z + z,
+            0.4,
+            2.5,
+            0.4,
+            "#e7d9c3",
+          );
+    }
     for (let i = 0; i < 5; i++)
       add(
         transit,
         station.x - 4 + i * 2,
-        7.3,
-        station.z,
+        stationModel ? 1.25 : 7.3,
+        stationModel ? station.z + 7.5 : station.z,
         1.2,
         0.18,
         6,
         i < Math.round(Math.min(5, relativeVolume * 2)) ? "#efbd53" : "#617776",
       );
     return { parks, civic, transit, trees, trunks };
-  }, [season, relativeVolume]);
+  }, [season, relativeVolume, modelled, lawn]);
   const [park, museum, garden] = civicSites;
   return (
     <group>
       <group visible={features.parks}>
         <Boxes
-          parts={parts.parks.filter((p) => LAWNS.has(p.color ?? ""))}
+          parts={parts.parks.filter(
+            (p) => LAWNS.has(p.color ?? "") || p.color === lawn,
+          )}
           surface="grass"
         />
-        <Boxes parts={parts.parks.filter((p) => !LAWNS.has(p.color ?? ""))} />
+        <Boxes
+          parts={parts.parks.filter(
+            (p) => !LAWNS.has(p.color ?? "") && p.color !== lawn,
+          )}
+        />
         <group visible={features.greenery}>
           <Boxes parts={parts.trees} geometry={treeGeometry} />
           <Boxes parts={parts.trunks} geometry={cylinder} color="#876148" />

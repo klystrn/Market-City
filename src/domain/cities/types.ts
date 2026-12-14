@@ -1,7 +1,8 @@
 import type { Company, Plot, Sector } from "../types";
 import type { Point, Road } from "../geography";
 import type { BakedLayout } from "./layout-key";
-import type { BakedFabric } from "./fabric";
+import type { BakedFabric, SkylineCore } from "./fabric";
+import type { LandmarkRole } from "../landmark-signals";
 export type CityId = "tokyo" | "london" | "newyork";
 export type UniverseId = "nasdaq100" | "sp500";
 export type LandmarkKind =
@@ -36,6 +37,15 @@ export interface CityLandmark {
   ticker?: string;
   /** District this landmark identifies, matching the Tokyo landmark convention. */
   sector?: string;
+  /** The market reading this landmark carries (see domain/landmark-signals). */
+  role?: LandmarkRole;
+  /**
+   * A generated model under public/models/landmarks that replaces the
+   * simplified massing once it loads. It is scaled to fit the landmark's
+   * reserved footprint and `height`, whichever is reached first, and turned by
+   * `model.rotation` so its main front faces the usual camera.
+   */
+  model?: { file: string; rotation?: number };
 }
 // London zone or New York borough. Rank 1 holds the largest market caps.
 export interface CityTier {
@@ -83,6 +93,10 @@ export interface CityDefinition {
    *  where it has no buildings. */
   roads: (plots: Plot[]) => Road[];
   createPlots: (companies: Company[]) => Plot[];
+  /** Business districts the ordinary buildings rise towards (see fabric). */
+  skyline?: SkylineCore[];
+  /** Where the city is, for its sun and its local clock. */
+  geo: { latitude: number; longitude: number; timeZone: string };
   /** Camera offset from its target, and the default overview target. */
   camera: {
     offset: [number, number, number];

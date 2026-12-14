@@ -175,7 +175,7 @@ Civic additions take architectural cues from Paris (museum courtyard/pyramid), N
 ### Map details and city identity
 **Layers & view → Map details** offers independent feature tiles for parks, district landmarks, transit, trees, city blocks, Mount Fuji, labels, road signs, brand details and market shocks. Hiding scenery does not remove stock data or change market statistics. The compact **Read the city** guide replaces the opening headline; expand it to see the encodings and controls.
 
-Central Commons Park is a full 50×40-unit block with lawns, a lake, fountain and amphitheater steps. Fuji has no trees, and the surrounding tree distribution is sparse and deterministic. The farm, shopping arcade, exchange promenade and technology sculpture give sectors distinct civic identities. A SpaceX exhibit occupies the industrial island as scenery with **no quote**; it is not an invented member of the 100-stock dataset.
+Yoyogi Park (formerly Central Commons Park) is a full 50×40-unit block with lawns, a lake, fountain and amphitheater steps. Fuji has no trees, and the surrounding tree distribution is sparse and deterministic. The farm, shopping arcade, exchange promenade and technology sculpture give sectors distinct civic identities. A SpaceX exhibit occupies the industrial island as scenery with **no quote**; it is not an invented member of the 100-stock dataset.
 
 Glass shafts, tapered spires and twisting towers join the existing courtyard, terraced, twin-tower and Art Deco forms. Colored podiums, crowns and tinted glass preserve the daily-performance encoding. Keyboard panning is now about 2.4× faster than the preceding version.
 
