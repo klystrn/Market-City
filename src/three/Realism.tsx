@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -10,6 +10,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { HorizontalTiltShiftShader } from "three/examples/jsm/shaders/HorizontalTiltShiftShader.js";
 import { VerticalTiltShiftShader } from "three/examples/jsm/shaders/VerticalTiltShiftShader.js";
 import type { QualityTier } from "./PerformanceMonitor";
+import { sunFor, type WeatherState } from "@/domain/weather";
 
 /*
  * Light, shadow and lens for the city: what turns flat-shaded massing into
@@ -43,6 +44,10 @@ interface Props {
   shadowKey: string;
   /** Miniature-lens depth of field. */
   lens: boolean;
+  weather: WeatherState;
+  /** Exchange-clock minute (New York); places the sun. */
+  minute: number;
+  winter: boolean;
 }
 
 const SKY = {
@@ -66,8 +71,41 @@ const SKY = {
   },
 };
 
-function skyScene(night: boolean, dark: boolean, sunDir: THREE.Vector3) {
-  const c = night ? SKY.night : dark ? SKY.dark : SKY.day;
+const OVERCAST = { top: "#8d97a3", horizon: "#c9ced1", ground: "#6f736f" };
+const GOLDEN = "#f3c58f";
+
+/* Sky colours for the reflection map: the clear palette greyed towards an
+   overcast sky by cloud cover, with a warm horizon when the sun is low. */
+function skyColours(
+  night: boolean,
+  dark: boolean,
+  cloud: number,
+  haze: number,
+  warmth: number,
+) {
+  const base = night ? SKY.night : dark ? SKY.dark : SKY.day;
+  if (night) return base;
+  const grey = Math.min(1, Math.max(0, (cloud - 0.2) / 0.8)) * 0.85;
+  const mix = (a: string, b: string, t: number) =>
+    "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+  return {
+    top: mix(base.top, OVERCAST.top, grey),
+    horizon: mix(
+      mix(base.horizon, OVERCAST.horizon, Math.max(grey, haze * 0.6)),
+      GOLDEN,
+      warmth * 0.55 * (1 - grey),
+    ),
+    ground: mix(base.ground, OVERCAST.ground, grey),
+    sun: mix(base.sun, GOLDEN, warmth * 0.7),
+  };
+}
+
+function skyScene(
+  c: { top: string; horizon: string; ground: string; sun: string },
+  night: boolean,
+  sunGlow: number,
+  sunDir: THREE.Vector3,
+) {
   const scene = new THREE.Scene();
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(50, 32, 16),
@@ -101,7 +139,7 @@ function skyScene(night: boolean, dark: boolean, sunDir: THREE.Vector3) {
   const sun = new THREE.Mesh(
     new THREE.SphereGeometry(2.6, 16, 8),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(c.sun).multiplyScalar(night ? 3 : 24),
+      color: new THREE.Color(c.sun).multiplyScalar(night ? 3 : 24 * sunGlow),
     }),
   );
   sun.position.copy(sunDir).multiplyScalar(42);
@@ -109,7 +147,6 @@ function skyScene(night: boolean, dark: boolean, sunDir: THREE.Vector3) {
   return scene;
 }
 
-const DAY_SUN = new THREE.Vector3(-35, 65, 35).normalize();
 const NIGHT_SUN = new THREE.Vector3(-70, 26, 20).normalize();
 
 export default function Realism({
@@ -119,21 +156,43 @@ export default function Realism({
   dark,
   bounds,
   shadowKey,
+  weather,
+  minute,
+  winter,
 }: Props) {
   // Renderer objects are read inside effects and frames, never captured from
   // render, so the React compiler sees no mutation of hook values.
   const get = useThree((s) => s.get);
-  const sunDir = night ? NIGHT_SUN : DAY_SUN;
+  // The sun follows the exchange clock in ten-minute steps (each step
+  // redraws the shadow map and the reflection sky, so not every tick).
+  const step = Math.round(minute / 10) * 10;
+  const sun = useMemo(() => sunFor(step), [step]);
+  const sunDir = useMemo(
+    () => (night ? NIGHT_SUN : new THREE.Vector3(...sun.direction)),
+    [night, sun],
+  );
+  const warmth = night ? 0 : sun.warmth;
   const shadows = tier < 2;
+  // Cloud softens and dims direct sun; heat sharpens it.
+  const overcast = Math.max(0, (weather.cloud - 0.25) / 0.75);
+  const heat = weather.event === "heatwave" ? 1 : 0;
+  const cloudQ = Math.round(weather.cloud * 10) / 10,
+    hazeQ = Math.round(weather.haze * 10) / 10,
+    warmQ = Math.round(warmth * 10) / 10;
 
   // ---- environment ---------------------------------------------------------
   useEffect(() => {
     const { gl, scene } = get();
     const pmrem = new THREE.PMREMGenerator(gl);
-    const sky = skyScene(night, dark, sunDir);
+    const sky = skyScene(
+      skyColours(night, dark, cloudQ, hazeQ, warmQ),
+      night,
+      1 - Math.max(0, (cloudQ - 0.25) / 0.75) * 0.9,
+      sunDir,
+    );
     const env = pmrem.fromScene(sky, 0.02).texture;
     scene.environment = env;
-    scene.environmentIntensity = night ? 0.35 : 0.7;
+    scene.environmentIntensity = night ? 0.35 : 0.7 + cloudQ * 0.15;
     sky.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         o.geometry.dispose();
@@ -145,7 +204,7 @@ export default function Realism({
       if (scene.environment === env) scene.environment = null;
       env.dispose();
     };
-  }, [get, night, dark, sunDir]);
+  }, [get, night, dark, sunDir, cloudQ, hazeQ, warmQ]);
 
   // ---- shadows ---------------------------------------------------------------
   const light = useRef<THREE.DirectionalLight>(null);
@@ -199,7 +258,7 @@ export default function Realism({
   const warm = useRef(0);
   useEffect(() => {
     warm.current = 0;
-  }, [shadowKey, night, tier]);
+  }, [shadowKey, night, tier, sunDir]);
   useFrame(({ gl, scene }) => {
     if (!shadows) return;
     let count = 0,
@@ -233,18 +292,87 @@ export default function Realism({
       <directionalLight
         ref={light}
         castShadow={shadows}
-        intensity={night ? 0.34 : 3}
-        color={night ? "#6f86b8" : "#fff1d6"}
+        intensity={night ? 0.34 : 3 * (1 - overcast * 0.72) * (1 + heat * 0.12)}
+        color={
+          night
+            ? "#6f86b8"
+            : "#" +
+              new THREE.Color(heat ? "#ffe6bf" : "#fff1d6")
+                .lerp(new THREE.Color("#ffbf80"), warmth * 0.75)
+                .lerp(new THREE.Color("#e8eef5"), overcast * 0.7)
+                .getHexString()
+        }
         shadow-bias={-0.0004}
         shadow-normalBias={0.06}
-        shadow-radius={3}
+        shadow-radius={3 + overcast * 7}
+        shadow-intensity={1 - overcast * 0.45}
       />
-      {tier < 2 && <PostChain ao={tier === 0} night={night} lens={lens} />}
+      {/* Winter light: a cold sky fill, so snow in shade reads blue. */}
+      {winter && !night && (
+        <hemisphereLight args={["#aac4ee", "#ffffff", 0.35]} />
+      )}
+      {tier < 2 && (
+        <PostChain
+          ao={tier === 0}
+          night={night}
+          lens={lens}
+          grade={gradeFor(weather, night)}
+        />
+      )}
     </>
   );
 }
 
+/* A light colour grade from the weather, applied in linear light before
+   tone mapping: overcast and rain desaturate and cool the frame, a
+   heatwave warms it. Never strong enough to change a building's hue class. */
+interface Grade {
+  saturation: number;
+  gain: [number, number, number];
+}
+function gradeFor(w: WeatherState, night: boolean): Grade {
+  const o = Math.max(0, (w.cloud - 0.3) / 0.7);
+  const wet = Math.max(w.rain, w.snow);
+  if (w.event === "heatwave" && !night)
+    return { saturation: 1.04, gain: [1.05, 1.0, 0.9] };
+  const sat = 1 - 0.3 * o - 0.08 * wet - 0.08 * w.haze;
+  const cool = (night ? 0.4 : 1) * (0.1 * o + 0.04 * wet);
+  return {
+    saturation: Math.round(sat * 100) / 100,
+    gain: [
+      Math.round((1 - cool * 1.2) * 100) / 100,
+      Math.round((1 - cool * 0.7) * 100) / 100,
+      1,
+    ],
+  };
+}
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    saturation: { value: 1 },
+    gain: { value: new THREE.Vector3(1, 1, 1) },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float saturation;
+    uniform vec3 gain;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, saturation) * gain;
+      gl_FragColor = c;
+    }`,
+};
+
 interface Chain {
+  grade: ShaderPass;
   tilt: ShaderPass[];
   composer: EffectComposer;
   gtao: GTAOPass | null;
@@ -261,10 +389,12 @@ function PostChain({
   ao,
   night,
   lens,
+  grade,
 }: {
   ao: boolean;
   night: boolean;
   lens: boolean;
+  grade: Grade;
 }) {
   const get = useThree((s) => s.get);
   const width = useThree((s) => s.size.width);
@@ -314,8 +444,10 @@ function PostChain({
       p.uniforms.r.value = 0.52;
       composer.addPass(p);
     });
+    const gradePass = new ShaderPass(GradeShader);
+    composer.addPass(gradePass);
     composer.addPass(new OutputPass());
-    chain.current = { composer, gtao, bloom, tilt };
+    chain.current = { composer, gtao, bloom, tilt, grade: gradePass };
     get().invalidate();
     return () => {
       chain.current = null;
@@ -339,6 +471,14 @@ function PostChain({
     }
     get().invalidate();
   }, [get, night, width, height, dpr, ao, lens]);
+  const [sat, gr, gg, gb] = [grade.saturation, ...grade.gain];
+  useEffect(() => {
+    const c = chain.current;
+    if (!c) return;
+    c.grade.uniforms.saturation.value = sat;
+    c.grade.uniforms.gain.value.set(gr, gg, gb);
+    get().invalidate();
+  }, [get, sat, gr, gg, gb, ao, lens]);
   useFrame(({ gl, scene, camera }) => {
     if (chain.current) chain.current.composer.render();
     else gl.render(scene, camera);

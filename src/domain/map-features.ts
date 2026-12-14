@@ -17,6 +17,10 @@ export interface MapFeatures {
   massColumns: boolean;
   /** Miniature-lens depth of field: presentation only, encodes nothing. */
   lens: boolean;
+  /** Market weather: cloud, haze, rain or snow from VIX and breadth. */
+  weather: boolean;
+  /** Gulls, boats and rooftop steam: atmosphere only, encodes nothing. */
+  ambient: boolean;
 }
 export const defaultMapFeatures: MapFeatures = {
   greenery: true,
@@ -36,4 +40,6 @@ export const defaultMapFeatures: MapFeatures = {
   breadthRibbons: false,
   massColumns: false,
   lens: true,
+  weather: true,
+  ambient: true,
 };

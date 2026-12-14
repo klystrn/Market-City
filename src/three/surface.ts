@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { applyAtmosphere } from "./atmosphere";
 
 /**
  * Surface detail for the city's flat-shaded batches, from the Higgsfield
@@ -24,7 +25,9 @@ export type SurfaceName =
   | "water"
   | "grass"
   | "pavement"
-  | "render";
+  | "render"
+  | "ground"
+  | "snow";
 
 interface SurfaceSpec {
   /** Plate file in /public/textures, when it differs from the surface name. */
@@ -39,6 +42,8 @@ interface SurfaceSpec {
   night?: string;
   /** Relief from the plate's own brightness on upward faces (water ripple). */
   bump?: number;
+  /** Takes rain: wet sheen, then puddles, on upward faces. */
+  wet?: boolean;
 }
 
 const SURFACES: Record<SurfaceName, SurfaceSpec> = {
@@ -52,13 +57,23 @@ const SURFACES: Record<SurfaceName, SurfaceSpec> = {
   // Precast panels with joints but no windows: block buildings model their
   // own windows, so their walls take surface grain only.
   "facade-panel": { mean: 0.4242, scale: 0.17, strength: 0.45 },
-  roof: { mean: 0.3799, scale: 0.33, strength: 0.7 },
-  asphalt: { mean: 0.074, scale: 0.25, strength: 0.85 },
+  roof: { mean: 0.3799, scale: 0.33, strength: 0.7, wet: true },
+  asphalt: { mean: 0.074, scale: 0.25, strength: 0.85, wet: true },
   water: { mean: 0.1215, scale: 0.05, strength: 0.6, bump: 18 },
   grass: { mean: 0.0956, scale: 0.12, strength: 0.6 },
-  pavement: { file: "roof", mean: 0.3799, scale: 0.09, strength: 0.3 },
+  pavement: {
+    file: "roof",
+    mean: 0.3799,
+    scale: 0.09,
+    strength: 0.3,
+    wet: true,
+  },
   // Weathered render on ordinary buildings: the same grain, a touch stronger.
   render: { file: "roof", mean: 0.3799, scale: 0.14, strength: 0.38 },
+  // Open land: pavement grain, but rain does not pool on it.
+  ground: { file: "roof", mean: 0.3799, scale: 0.09, strength: 0.3 },
+  // Winter ground: packed snow with drifts and tyre tracks.
+  snow: { mean: 0.6786, scale: 0.06, strength: 0.55 },
 };
 
 const cache = new Map<string, THREE.Texture>();
@@ -169,11 +184,14 @@ export function useSurface(name: SurfaceName | null, night = 0) {
             onBeforeCompile: (
               shader: THREE.WebGLProgramParametersWithUniforms,
             ) => {
+              applyAtmosphere(shader);
               Object.assign(shader.uniforms, uniforms);
               if (spec.night)
                 shader.defines = { ...shader.defines, SURF_NIGHT: "" };
               if (spec.bump)
                 shader.defines = { ...shader.defines, SURF_BUMP: "" };
+              if (spec.wet)
+                shader.defines = { ...shader.defines, SURF_WET: "" };
               shader.vertexShader = shader.vertexShader
                 .replace(
                   "#include <common>",
@@ -195,6 +213,20 @@ export function useSurface(name: SurfaceName | null, night = 0) {
   surfW /= surfW.x + surfW.y + surfW.z;
   vec3 surfTex = min(surfSample(surfMap, surfW) / surfMean, vec3(2.2));
   diffuseColor.rgb *= mix(vec3(1.0), surfTex, surfStrength);`,
+                )
+                .replace(
+                  "#include <roughnessmap_fragment>",
+                  /* glsl */ `#include <roughnessmap_fragment>
+#ifdef SURF_WET
+  // Rain darkens and glosses every upward face, then pools in hollows
+  // into mirror-flat puddles that pick up the sky and the city's lights.
+  float surfUp = smoothstep(0.6, 0.95, surfW.y);
+  float surfDamp = wetness * surfUp;
+  float surfPool = puddleAt(vSurfPos) * surfUp;
+  diffuseColor.rgb *= 1.0 - 0.3 * surfDamp - 0.3 * surfPool;
+  roughnessFactor = mix(roughnessFactor, 0.32, surfDamp);
+  roughnessFactor = mix(roughnessFactor, 0.03, surfPool);
+#endif`,
                 )
                 .replace(
                   "#include <normal_fragment_maps>",

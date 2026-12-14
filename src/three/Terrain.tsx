@@ -18,6 +18,7 @@ import type { Plot } from "@/domain/types";
 import {
   Boxes,
   landGeometry,
+  roadEdges,
   segment,
   treeGeometry,
   type Part,
@@ -44,7 +45,7 @@ export default function Terrain({
 }) {
   const palette = seasonPalette[season];
   const water = useSurface("water");
-  const pavement = useSurface("pavement");
+  const pavement = useSurface(season === "winter" ? "snow" : "ground");
   const geometry = useMemo(
     () => ({
       land: [mainland, ...islands].map((p) => landGeometry(p, 0.95)),
@@ -73,6 +74,7 @@ export default function Terrain({
       trunks: Part[] = [],
       crowns: Part[] = [],
       curbs: Part[] = [],
+      edges: Part[] = [],
       lamps: Part[] = [],
       petals: Part[] = [];
     for (const road of roads) {
@@ -90,6 +92,7 @@ export default function Terrain({
           ),
         );
         asphalt.push(segment(a, b, road.width, 0.045, elevation + 0.035));
+        if (!road.bridge) roadEdges(a, b, road.width, elevation, curbs, edges);
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
         for (let d = 1; d < length; d += 3) {
           const t = d / length,
@@ -264,6 +267,7 @@ export default function Terrain({
       trunks,
       crowns,
       curbs,
+      edges,
       lamps,
       plotsides,
       petals,
@@ -300,6 +304,7 @@ export default function Terrain({
       ))}
       {mapFeatures.mountains && <Mountains season={season} />}
       <Boxes parts={parts.curbs} color={dark ? "#748e91" : "#cec4b3"} />
+      <Boxes parts={parts.edges} color="#e9e4d6" />
       <Boxes
         parts={parts.sidewalks}
         color={dark ? "#8f9995" : "#e6d7bd"}

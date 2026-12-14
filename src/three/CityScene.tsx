@@ -35,6 +35,10 @@ import IntradayTrails from "./IntradayTrails";
 import VolatilityHalos from "./VolatilityHalos";
 import PerformanceMonitor, { type QualityTier } from "./PerformanceMonitor";
 import Realism from "./Realism";
+import Weather from "./Weather";
+import Vehicles from "./Vehicles";
+import AmbientLife from "./AmbientLife";
+import { marketWeather, skyFor, type WeatherState } from "@/domain/weather";
 import PerfOverlay, {
   PerfReadout,
   usePerfEnabled,
@@ -83,116 +87,6 @@ class SceneBoundary extends Component<
   render() {
     return this.state.failed ? null : this.props.children;
   }
-}
-const box = new THREE.BoxGeometry(1, 1, 1);
-// Vehicles run on the active city's own carriageways, so each city's traffic
-// follows the streets it actually draws rather than another city's grid.
-function Traffic({
-  city,
-  plots,
-  companies,
-  enabled,
-  dark,
-}: {
-  city: CityDefinition;
-  plots: Plot[];
-  companies: Company[];
-  enabled: boolean;
-  dark: boolean;
-}) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const cabins = useRef<THREE.InstancedMesh>(null);
-  const { invalidate } = useThree();
-  const object = useMemo(() => new THREE.Object3D(), []);
-  const elapsed = useRef(0);
-  const vehicles = useMemo(() => {
-    // Every carriageway segment the city draws, as a straight run a vehicle can
-    // travel. Bridges ride higher, matching the deck the terrain renders.
-    const runs = city.roads(plots).flatMap((road) =>
-      road.points.slice(1).map((b, i) => {
-        const a = road.points[i];
-        return {
-          a,
-          b,
-          length: Math.hypot(b[0] - a[0], b[1] - a[1]),
-          angle: Math.atan2(b[1] - a[1], b[0] - a[0]),
-          y: road.bridge ? 1.46 : 1.28,
-        };
-      }),
-    );
-    if (!runs.length) return [];
-    return plots
-      .flatMap((p, i) =>
-        Array.from(
-          { length: Math.min(3, Math.ceil(companies[i]?.relativeVolume ?? 1)) },
-          (_, j) => {
-            // The nearest run, so traffic gathers on the streets that serve the
-            // busiest lots instead of spreading evenly over the whole network.
-            let run = runs[0],
-              best = Infinity;
-            for (const candidate of runs) {
-              const mx = (candidate.a[0] + candidate.b[0]) / 2,
-                mz = (candidate.a[1] + candidate.b[1]) / 2;
-              const d = Math.hypot(p.x - mx, p.z - mz);
-              if (d < best) {
-                best = d;
-                run = candidate;
-              }
-            }
-            return {
-              run,
-              offset: j * 2.4 + i,
-              speed: 0.8 + (companies[i]?.relativeVolume ?? 1) * 0.5,
-            };
-          },
-        ),
-      )
-      .slice(0, 240);
-  }, [city, plots, companies]);
-  useFrame((_, delta) => {
-    if (!enabled || !ref.current) return;
-    elapsed.current += Math.min(delta, 0.1);
-    vehicles.forEach(({ run, offset, speed }, i) => {
-      const t = ((elapsed.current * speed + offset) % run.length) / run.length;
-      const along = i % 2 === 0 ? t : 1 - t;
-      // Half a lane either side of the centre line, so the two directions pass.
-      const lane = i % 2 === 0 ? 0.42 : -0.42;
-      object.position.set(
-        run.a[0] + (run.b[0] - run.a[0]) * along - Math.sin(run.angle) * lane,
-        run.y,
-        run.a[1] + (run.b[1] - run.a[1]) * along + Math.cos(run.angle) * lane,
-      );
-      object.rotation.set(0, -run.angle, 0);
-      object.scale.set(0.85, 0.28, 0.4);
-      object.updateMatrix();
-      ref.current!.setMatrixAt(i, object.matrix);
-      object.position.y = run.y + 0.2;
-      object.scale.set(0.44, 0.18, 0.34);
-      object.updateMatrix();
-      cabins.current?.setMatrixAt(i, object.matrix);
-    });
-    ref.current.instanceMatrix.needsUpdate = true;
-    if (cabins.current) cabins.current.instanceMatrix.needsUpdate = true;
-    invalidate();
-  });
-  return enabled ? (
-    <>
-      <instancedMesh
-        ref={ref}
-        args={[box, undefined, vehicles.length]}
-        frustumCulled={false}
-      >
-        <meshBasicMaterial color={dark ? "#efcf83" : "#f9f2cd"} />
-      </instancedMesh>
-      <instancedMesh
-        ref={cabins}
-        args={[box, undefined, vehicles.length]}
-        frustumCulled={false}
-      >
-        <meshBasicMaterial color={dark ? "#9cafb0" : "#c0d7d6"} />
-      </instancedMesh>
-    </>
-  ) : null;
 }
 function Camera({
   city,
@@ -554,6 +448,61 @@ function CityScene(props: Props) {
     return (selected ? [selected, ...rest] : rest).slice(0, 5);
   }, [props.snapshot.companies, props.selected]);
   const sessionMinute = etMinuteOfIso(props.snapshot.generatedAt);
+  const weatherOn = props.mapFeatures.weather;
+  const computed = marketWeather(
+    props.snapshot,
+    props.season,
+    props.disasterEffects,
+  );
+  // Stable identity while the reading is unchanged, so quote ticks that do
+  // not move the weather do not rebuild skies or particle fields.
+  const weatherKey = JSON.stringify(computed);
+  const weather = useMemo<WeatherState>(
+    () =>
+      weatherOn
+        ? (JSON.parse(weatherKey) as WeatherState)
+        : {
+            sky: skyFor(props.snapshot),
+            cloud: 0,
+            haze: 0.08,
+            rain: 0,
+            snow: 0,
+            wet: 0,
+            storm: false,
+            drift: null,
+            event: "none",
+            label: "",
+          },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the serialised reading.
+    [weatherKey, weatherOn],
+  );
+  const lotCompanies = useMemo(
+    () =>
+      plots.map((p) =>
+        props.snapshot.companies.find((c) => c.ticker === p.ticker)!,
+      ),
+    [plots, props.snapshot.companies],
+  );
+  const animate = !props.reduced && visible && active && effectiveTier < 2;
+  const winter = props.season === "winter";
+  const fogColor = night
+    ? weather.rain > 0
+      ? "#0f1522"
+      : "#121829"
+    : props.dark
+      ? "#222d2b"
+      : "#" +
+        new THREE.Color(
+          weather.event === "heatwave"
+            ? "#efe4cf"
+            : winter
+              ? "#e6ecf1"
+              : "#e9eee6",
+        )
+          .lerp(new THREE.Color("#c3c9cd"), Math.max(0, weather.cloud - 0.3))
+          .getHexString();
+  const fogNear = Math.round(700 - weather.haze * 420),
+    fogFar = Math.round(1300 - weather.haze * 380);
   const perf = usePerfEnabled();
   const [perfSample, setPerfSample] = useState<PerfSample | null>(null);
   const dpr: [number, number] =
@@ -585,6 +534,8 @@ function CityScene(props: Props) {
         {/* Flat fill stays low so the sun, its shadows and the sky
             reflections (see Realism) do the modelling; on the plain tier,
             with no shadows, the old brighter fill keeps the city readable. */}
+        {/* Cloud takes light from the sun and gives some back as an even
+            sky fill, so an overcast city is flatter, not just darker. */}
         <ambientLight
           intensity={
             night
@@ -593,9 +544,8 @@ function CityScene(props: Props) {
                 ? props.dark
                   ? 0.95
                   : 0.85
-                : props.dark
-                  ? 0.5
-                  : 0.3
+                : (props.dark ? 0.5 : 0.3) +
+                  Math.max(0, weather.cloud - 0.25) * 0.45
           }
         />
         <hemisphereLight
@@ -611,16 +561,21 @@ function CityScene(props: Props) {
           dark={props.dark}
           bounds={bounds}
           lens={props.mapFeatures.lens}
+          weather={weather}
+          minute={sessionMinute}
+          winter={winter}
           shadowKey={`${props.city.id}|${structure}|${JSON.stringify({ ...props.mapFeatures, lens: false })}`}
         />
-        <fog
-          attach="fog"
-          args={[
-            night ? "#121829" : props.dark ? "#222d2b" : "#e9eee6",
-            props.snapshot.market.vix > 25 ? 450 : 650,
-            1200,
-          ]}
+        <Weather
+          weather={weather}
+          bounds={bounds}
+          night={night}
+          tier={effectiveTier}
+          animate={animate}
+          reduced={props.reduced}
         />
+        {/* Haze is the fog: risk-off pulls the horizon in. */}
+        <fog attach="fog" args={[fogColor, fogNear, fogFar]} />
         <group position={[0, -0.5, 0]}>
           {props.city.bespokeTerrain ? (
             <Terrain
@@ -771,12 +726,11 @@ function CityScene(props: Props) {
               onHover={props.onHover}
             />
           )}
-          <Traffic
+          <Vehicles
+            lights={night || weather.rain > 0 || weather.snow > 0}
             city={props.city}
             plots={plots}
-            companies={plots.map((p) =>
-              props.snapshot.companies.find((c) => c.ticker === p.ticker)!,
-            )}
+            companies={lotCompanies}
             enabled={
               props.traffic &&
               !props.reduced &&
@@ -784,8 +738,17 @@ function CityScene(props: Props) {
               active &&
               effectiveTier < 2
             }
-            dark={props.dark}
           />
+          {props.mapFeatures.ambient && (
+            <AmbientLife
+              city={props.city}
+              plots={plots}
+              winter={winter}
+              night={night}
+              weather={weather}
+              animate={animate}
+            />
+          )}
           {props.mapFeatures.connections && (
             <SupplyChainLines
               plots={plots}

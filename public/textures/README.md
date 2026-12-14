@@ -17,6 +17,7 @@ The night plate has a threshold so only lit windows remain.
 | water.webp | bfb44580 | rivers and harbour |
 | facade-panel.webp | 0768a0d7 | block-building walls (panel joints, no windows) |
 | grass.webp | 63a08b25 | park lawns |
+| snow.webp | 34eb1097 | winter ground (packed snow, drifts and tyre tracks) |
 
 `roof.webp` is also used, at low contrast, as pavement grain on land and sidewalks.
 

@@ -383,6 +383,37 @@ Avoid simplistic rules such as:
 
 > stock down = rain
 
+### Implemented mapping (`src/domain/weather.ts`)
+
+The city-wide weather is a deterministic reading of VIX, breadth (share of
+companies advancing) and the index move. It is shown in the 3D scene and named
+in the top bar, and the "Market weather" map toggle turns it off.
+
+| Reading | Condition | In the city |
+|---|---|---|
+| Clear skies | VIX ≤ 18 and ≥ 45% advancing | bright sun, a few small drifting cloud shadows |
+| Light haze | VIX 18–25 or < 45% advancing | more cloud shadow, nearer horizon haze |
+| Overcast | VIX > 25 | softer, dimmer sun; flatter, cooler, less saturated frame |
+| Rain / snow | overcast **and** < 40% advancing | capped GPU rain (snow in winter), wet streets and puddles, cars light up |
+| Storm | the above with VIX ≥ 35 | heavier, wind-driven precipitation |
+
+A falling index on calm volatility and broad participation stays dry.
+Seasonal drift (spring petals, autumn leaves, winter flurries under cloud)
+only illustrates the season. The sun follows the exchange clock from the
+open to the close.
+
+Natural events mark rare extremes. They are restrained and appear only with
+the simulation's market-shock effects on:
+
+- **Tremor**: index down 5% or more (a brief camera shake)
+- **Flooding**: 15% or fewer advancing and the index down 2% or more
+  (standing water on low ground, flooded streets)
+- **Heatwave**: 80% or more advancing, index up 2.5% or more, VIX below 18
+  (warm haze and stronger light)
+- **Fire**: a single company down more than 10% (existing per-building effect)
+
+No lightning, explosions or disaster visuals.
+
 ---
 
 ## 9.3 Localized weather

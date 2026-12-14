@@ -1,4 +1,5 @@
 "use client";
+import { marketWeather } from "@/domain/weather";
 import MapGuide from "./MapGuide";
 import { type MapFeatures } from "@/domain/map-features";
 import GodPanel from "./GodPanel";
@@ -74,8 +75,8 @@ export default function MarketCity() {
     "market-city-city",
     defaultCityId,
   );
-  const [city, setCity] = useState<CityDefinition | null>(() =>
-    loadedCity(defaultCityId) ?? null,
+  const [city, setCity] = useState<CityDefinition | null>(
+    () => loadedCity(defaultCityId) ?? null,
   );
   useEffect(() => {
     let live = true;
@@ -736,8 +737,14 @@ function MarketCityView({
           </div>
           <p>
             <CloudSun size={13} />
-            {weather(snapshot)} <span>·</span> VIX{" "}
-            {snapshot.market.vix.toFixed(1)}
+            {mapFeatures.weather
+              ? marketWeather(
+                  snapshot,
+                  season,
+                  dataMode === "demo" && god.effects && mapFeatures.disasters,
+                ).label
+              : weather(snapshot)}{" "}
+            <span>·</span> VIX {snapshot.market.vix.toFixed(1)}
           </p>
           <p>
             {seasonNames[season]} in the city ·{" "}
@@ -828,16 +835,19 @@ function MarketCityView({
           onClose={() => setMenu(null)}
         />
       )}
-      {!listMode && !selected && seenCities.hydrated && !seenCities.has(city.id) && (
-        <CityOnboarding
-          city={city}
-          onStartTour={() => {
-            seenCities.add(city.id);
-            setTourStep(0);
-          }}
-          onDismiss={() => seenCities.add(city.id)}
-        />
-      )}
+      {!listMode &&
+        !selected &&
+        seenCities.hydrated &&
+        !seenCities.has(city.id) && (
+          <CityOnboarding
+            city={city}
+            onStartTour={() => {
+              seenCities.add(city.id);
+              setTourStep(0);
+            }}
+            onDismiss={() => seenCities.add(city.id)}
+          />
+        )}
       {tourStep !== null && (
         <GuidedTour
           city={city}

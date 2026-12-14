@@ -17,6 +17,8 @@ import {
   Ratio,
   BarChart3,
   Aperture,
+  CloudRain,
+  Bird,
 } from "lucide-react";
 import type { MapFeatures } from "@/domain/map-features";
 const options = [
@@ -37,6 +39,8 @@ const options = [
   ["breadthRibbons", "Zone & borough breadth", Ratio],
   ["massColumns", "Sector mass columns", BarChart3],
   ["lens", "Miniature lens", Aperture],
+  ["weather", "Market weather", CloudRain],
+  ["ambient", "Ambient life", Bird],
 ] as const;
 export default function MapDetails({
   features,
