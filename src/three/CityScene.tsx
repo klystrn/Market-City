@@ -92,6 +92,18 @@ class SceneBoundary extends Component<
    fires): a frame at most every 1/fps seconds, however many things animate
    and whatever the display's refresh rate. Camera moves still render at full
    rate because they invalidate directly. */
+/* Shadow settings handed to <Canvas>. R3F re-applies its `shadows` prop
+   whenever the canvas reconfigures (a pixel-ratio change, for one) and
+   would otherwise switch shadow mapping off and back to its deprecated
+   soft default behind Realism's back, leaving lit materials sampling a
+   shadow map that is never drawn. Stable objects, so nothing re-applies
+   needlessly; Realism redraws the cached map when it changes. */
+const SHADOWS_ON = {
+  enabled: true,
+  type: THREE.PCFShadowMap,
+  autoUpdate: false,
+} as const;
+
 function AmbientClock({ running, fps }: { running: boolean; fps: number }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -534,6 +546,7 @@ function CityScene(props: Props) {
           far: 1800,
         }}
         dpr={dpr}
+        shadows={effectiveTier < 2 ? SHADOWS_ON : false}
         frameloop={visible ? "demand" : "never"}
         gl={{
           antialias: true,

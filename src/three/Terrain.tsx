@@ -22,6 +22,7 @@ import {
   segment,
   treeGeometry,
   type Part,
+  GROUND_LAST,
 } from "./SceneryParts";
 import Mountains, { mountainHeight } from "./Mountains";
 import DistrictSpaces from "./DistrictSpaces";
@@ -275,7 +276,11 @@ export default function Terrain({
   }, [plots, season, palette]);
   return (
     <group>
-      <mesh geometry={geometry.water} position={[0, -0.65, 0]}>
+      <mesh
+        geometry={geometry.water}
+        position={[0, -0.65, 0]}
+        renderOrder={GROUND_LAST}
+      >
         <meshStandardMaterial
           {...water}
           color={palette.water}
@@ -284,7 +289,7 @@ export default function Terrain({
         />
       </mesh>
       {geometry.land.map((g, i) => (
-        <mesh key={i} geometry={g}>
+        <mesh key={i} geometry={g} renderOrder={GROUND_LAST}>
           <meshStandardMaterial
             {...pavement}
             color={dark ? "#466d56" : palette.ground}
@@ -293,7 +298,12 @@ export default function Terrain({
         </mesh>
       ))}
       {geometry.channels.map((g, i) => (
-        <mesh key={i} geometry={g} position={[0, 0.96, 0]}>
+        <mesh
+          key={i}
+          geometry={g}
+          position={[0, 0.96, 0]}
+          renderOrder={GROUND_LAST}
+        >
           <meshStandardMaterial
             {...water}
             color={palette.water}

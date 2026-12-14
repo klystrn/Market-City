@@ -10,6 +10,11 @@ export type Part = {
   color?: string;
 };
 export const box = new THREE.BoxGeometry(1, 1, 1);
+/* Render order for the big ground, land and water surfaces: drawn after
+   every other opaque object, so the depth test discards the pixels that
+   buildings and streets already cover instead of shading them twice. Only
+   opaque draw order changes; the picture is identical. */
+export const GROUND_LAST = 10;
 export const treeGeometry = new THREE.IcosahedronGeometry(1, 1);
 export const cylinder = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
 export function Boxes({

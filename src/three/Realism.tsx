@@ -215,7 +215,10 @@ export default function Realism({
   useEffect(() => {
     const { gl, scene } = get();
     gl.shadowMap.enabled = shadows;
-    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCFSoftShadowMap is deprecated in three r183 and swapped for PCF only
+    // inside the shadow pass; asking for it left materials compiled against
+    // one type and the depth texture made for another (failed draws).
+    gl.shadowMap.type = THREE.PCFShadowMap;
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
     // Turning shadows on or off changes every lit shader.

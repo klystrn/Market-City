@@ -9,6 +9,7 @@ import {
   segment,
   zebra,
   type Part,
+  GROUND_LAST,
 } from "./SceneryParts";
 import { useSurface } from "./surface";
 // Shared ground renderer for the cities that describe themselves with data:
@@ -172,6 +173,7 @@ export default function CityTerrain({
           ground colour, set flush with the built-up area so no shoreline or
           step appears where there is none. */}
       <mesh
+        renderOrder={GROUND_LAST}
         position={[0, city.surround === "land" ? 0.93 : -0.62, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
       >
@@ -188,7 +190,7 @@ export default function CityTerrain({
         />
       </mesh>
       {geometry.land.map((g, i) => (
-        <mesh key={i} geometry={g}>
+        <mesh key={i} geometry={g} renderOrder={GROUND_LAST}>
           <meshStandardMaterial
             {...pavement}
             color={dark ? "#466d56" : palette.ground}
@@ -199,7 +201,12 @@ export default function CityTerrain({
       {/* Above the street grid, so ring roads read as crossings rather than
           chopping the river into fragments. Bridges sit higher still. */}
       {geometry.water.map((g, i) => (
-        <mesh key={i} geometry={g} position={[0, 1.06, 0]}>
+        <mesh
+          key={i}
+          geometry={g}
+          position={[0, 1.06, 0]}
+          renderOrder={GROUND_LAST}
+        >
           <meshStandardMaterial
             {...water}
             color={palette.water}
