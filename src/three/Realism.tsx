@@ -215,7 +215,10 @@ export default function Realism({
   useEffect(() => {
     const { gl, scene } = get();
     gl.shadowMap.enabled = shadows;
-    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCFSoftShadowMap is deprecated in three r183 and swapped for PCF only
+    // inside the shadow pass; asking for it left materials compiled against
+    // one type and the depth texture made for another (failed draws).
+    gl.shadowMap.type = THREE.PCFShadowMap;
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
     // Turning shadows on or off changes every lit shader.
@@ -259,8 +262,12 @@ export default function Realism({
   useEffect(() => {
     warm.current = 0;
   }, [shadowKey, night, tier, sunDir]);
+  const tick = useRef(0);
   useFrame(({ gl, scene }) => {
     if (!shadows) return;
+    // A full scene walk is cheap but not free: while things animate, look
+    // only every 15th frame unless a change is still settling.
+    if (warm.current >= SETTLE && tick.current++ % 15 !== 0) return;
     let count = 0,
       instances = 0;
     scene.traverse((o) => {
@@ -280,7 +287,7 @@ export default function Realism({
     });
     const key = `${count}:${instances}`;
     // A few frames after any change let late geometry and textures settle.
-    if (key !== casters.current || warm.current < 30) {
+    if (key !== casters.current || warm.current < SETTLE) {
       casters.current = key;
       warm.current++;
       gl.shadowMap.needsUpdate = true;
@@ -371,6 +378,20 @@ const GradeShader = {
     }`,
 };
 
+/* Ambient occlusion and bloom are both soft, low-frequency effects: computed
+   at half resolution they look the same and cost a quarter of the pixels
+   (GTAO also re-renders the whole scene for its normals, at that size). */
+class HalfGTAOPass extends GTAOPass {
+  setSize(width: number, height: number) {
+    super.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
+  }
+}
+class HalfBloomPass extends UnrealBloomPass {
+  setSize(width: number, height: number) {
+    super.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
+  }
+}
+
 interface Chain {
   grade: ShaderPass;
   tilt: ShaderPass[];
@@ -384,6 +405,9 @@ interface Chain {
    pixels per sample step: enough to read as a photographed miniature, not
    enough to hide which building is which. */
 const TILT = 3.4;
+/* Shadow-map redraws after a change, while late geometry settles. Each is a
+   full-scene depth render into a 4096² map, so keep this small. */
+const SETTLE = 5;
 
 function PostChain({
   ao,
@@ -405,19 +429,19 @@ function PostChain({
     const { gl, scene, camera } = get();
     const target = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
-      samples: 4,
+      samples: 2,
     });
     const composer = new EffectComposer(gl, target);
     composer.addPass(new RenderPass(scene, camera));
     let gtao: GTAOPass | null = null;
     if (ao) {
-      gtao = new GTAOPass(scene, camera, 1, 1);
+      gtao = new HalfGTAOPass(scene, camera, 1, 1);
       gtao.updateGtaoMaterial({
         radius: 2.2,
         distanceExponent: 1.4,
         thickness: 4,
         scale: 1.1,
-        samples: 12,
+        samples: 8,
       });
       gtao.updatePdMaterial({
         lumaPhi: 10,
@@ -430,7 +454,7 @@ function PostChain({
       gtao.blendIntensity = 0.9;
       composer.addPass(gtao);
     }
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.4, 0.5, 1.0);
+    const bloom = new HalfBloomPass(new THREE.Vector2(1, 1), 0.4, 0.5, 1.0);
     composer.addPass(bloom);
     // A tilt-shift band: sharp through the middle of the frame, softening
     // towards the top and bottom as a real shift lens does.
@@ -461,7 +485,9 @@ function PostChain({
     if (!c) return;
     // By day only true highlights (sun glints) bloom; bright surfaces such
     // as snow must not. After the close, lit windows and lamps do.
-    c.bloom.strength = night ? 0.55 : 0.15;
+    // By day nothing should bloom, so the pass is skipped outright.
+    c.bloom.enabled = night;
+    c.bloom.strength = 0.55;
     c.bloom.threshold = night ? 1.0 : 2.5;
     c.composer.setPixelRatio(dpr);
     c.composer.setSize(width, height);

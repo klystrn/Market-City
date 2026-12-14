@@ -88,6 +88,32 @@ class SceneBoundary extends Component<
     return this.state.failed ? null : this.props.children;
   }
 }
+/* One clock for everything that moves on its own (traffic, weather, gulls,
+   fires): a frame at most every 1/fps seconds, however many things animate
+   and whatever the display's refresh rate. Camera moves still render at full
+   rate because they invalidate directly. */
+/* Shadow settings handed to <Canvas>. R3F re-applies its `shadows` prop
+   whenever the canvas reconfigures (a pixel-ratio change, for one) and
+   would otherwise switch shadow mapping off and back to its deprecated
+   soft default behind Realism's back, leaving lit materials sampling a
+   shadow map that is never drawn. Stable objects, so nothing re-applies
+   needlessly; Realism redraws the cached map when it changes. */
+const SHADOWS_ON = {
+  enabled: true,
+  type: THREE.PCFShadowMap,
+  autoUpdate: false,
+} as const;
+
+function AmbientClock({ running, fps }: { running: boolean; fps: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => invalidate(), 1000 / fps);
+    return () => clearInterval(id);
+  }, [running, fps, invalidate]);
+  return null;
+}
+
 function Camera({
   city,
   focus,
@@ -506,7 +532,9 @@ function CityScene(props: Props) {
   const perf = usePerfEnabled();
   const [perfSample, setPerfSample] = useState<PerfSample | null>(null);
   const dpr: [number, number] =
-    effectiveTier >= 2 ? [1, 1] : effectiveTier === 1 ? [1, 1.25] : [1, 1.6];
+    // The post chain multiplies every pixel's cost (multisampling, AO,
+    // bloom, lens), so the full-effects tier renders at a modest ratio.
+    effectiveTier >= 1 ? [1, 1] : [1, 1.25];
   return (
     <SceneBoundary onFailure={props.onFailure}>
       <Canvas
@@ -518,6 +546,7 @@ function CityScene(props: Props) {
           far: 1800,
         }}
         dpr={dpr}
+        shadows={effectiveTier < 2 ? SHADOWS_ON : false}
         frameloop={visible ? "demand" : "never"}
         gl={{
           antialias: true,
@@ -526,6 +555,16 @@ function CityScene(props: Props) {
         }}
       >
         {props.adaptiveQuality && <PerformanceMonitor onTier={setTier} />}
+        <AmbientClock
+          running={
+            animate &&
+            (props.traffic ||
+              weatherOn ||
+              props.mapFeatures.ambient ||
+              props.disasterEffects)
+          }
+          fps={30}
+        />
         {/* Once the exchange closes the city reads as evening rather than as
             the same daylight with some windows switched on. Dimmer and cooler,
             with the sun low — which is what makes the lit windows and street
