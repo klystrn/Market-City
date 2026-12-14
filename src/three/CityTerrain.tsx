@@ -2,7 +2,15 @@ import { useEffect, useMemo } from "react";
 import type { CityDefinition } from "@/domain/cities/types";
 import type { Plot } from "@/domain/types";
 import { seasonPalette, type Season } from "@/domain/seasons";
-import { Boxes, landGeometry, segment, type Part } from "./SceneryParts";
+import {
+  Boxes,
+  landGeometry,
+  roadEdges,
+  segment,
+  zebra,
+  type Part,
+} from "./SceneryParts";
+import { useSurface } from "./surface";
 // Shared ground renderer for the cities that describe themselves with data:
 // land polygons, water, roads and per-lot pads. Tokyo keeps its own bespoke
 // terrain, seasons and Fuji instead of using this.
@@ -20,6 +28,8 @@ export default function CityTerrain({
   districtPads: boolean;
 }) {
   const palette = seasonPalette[season];
+  const water = useSurface("water");
+  const pavement = useSurface(season === "winter" ? "snow" : "ground");
   const geometry = useMemo(
     () => ({
       land: city.land.map((polygon) => landGeometry(polygon, 0.95)),
@@ -39,8 +49,19 @@ export default function CityTerrain({
       sidewalks: Part[] = [],
       lines: Part[] = [],
       railings: Part[] = [],
-      pillars: Part[] = [];
-    for (const road of city.roads(plots))
+      pillars: Part[] = [],
+      kerbs: Part[] = [],
+      edges: Part[] = [],
+      crossings: Part[] = [];
+    const roads = city.roads(plots);
+    // Where carriageways meet: shared vertices get a crossing on every arm.
+    const meets = new Map<string, number>();
+    const key = (p: readonly number[]) =>
+      `${Math.round(p[0] * 2)}:${Math.round(p[1] * 2)}`;
+    for (const road of roads)
+      for (const p of road.points)
+        meets.set(key(p), (meets.get(key(p)) ?? 0) + 1);
+    for (const road of roads)
       for (let i = 1; i < road.points.length; i++) {
         const a = road.points[i - 1],
           b = road.points[i];
@@ -55,6 +76,27 @@ export default function CityTerrain({
           ),
         );
         asphalt.push(segment(a, b, road.width, 0.045, elevation + 0.035));
+        if (!road.bridge) {
+          roadEdges(a, b, road.width, elevation, kerbs, edges);
+          if ((meets.get(key(a)) ?? 0) > 1)
+            zebra(
+              a,
+              b,
+              road.width,
+              elevation,
+              road.width * 0.75 + 0.9,
+              crossings,
+            );
+          if ((meets.get(key(b)) ?? 0) > 1)
+            zebra(
+              b,
+              a,
+              road.width,
+              elevation,
+              road.width * 0.75 + 0.9,
+              crossings,
+            );
+        }
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
         for (let d = 1; d < length; d += 3.2) {
           const t = d / length,
@@ -93,7 +135,16 @@ export default function CityTerrain({
             });
         }
       }
-    return { asphalt, sidewalks, lines, railings, pillars };
+    return {
+      asphalt,
+      sidewalks,
+      lines,
+      railings,
+      pillars,
+      kerbs,
+      edges,
+      crossings,
+    };
   }, [city, plots]);
   // A tinted pad under every lot carries its district colour, which is how the
   // zone wedges and borough neighbourhoods stay readable from the overview.
@@ -133,12 +184,13 @@ export default function CityTerrain({
                 : palette.ground
               : palette.water
           }
-          roughness={city.surround === "land" ? 1 : 0.42}
+          roughness={city.surround === "land" ? 1 : 0.16}
         />
       </mesh>
       {geometry.land.map((g, i) => (
         <mesh key={i} geometry={g}>
           <meshStandardMaterial
+            {...pavement}
             color={dark ? "#466d56" : palette.ground}
             roughness={1}
           />
@@ -148,12 +200,32 @@ export default function CityTerrain({
           chopping the river into fragments. Bridges sit higher still. */}
       {geometry.water.map((g, i) => (
         <mesh key={i} geometry={g} position={[0, 1.06, 0]}>
-          <meshStandardMaterial color={palette.water} roughness={0.4} />
+          <meshStandardMaterial
+            {...water}
+            color={palette.water}
+            roughness={0.16}
+            metalness={0.1}
+          />
         </mesh>
       ))}
-      <Boxes parts={parts.sidewalks} color={dark ? "#8f9995" : "#e6d7bd"} />
-      <Boxes parts={parts.asphalt} color={dark ? "#354453" : "#566775"} />
+      <Boxes
+        parts={parts.sidewalks}
+        color={dark ? "#8f9995" : "#e6d7bd"}
+        surface="pavement"
+      />
+      <Boxes
+        parts={parts.asphalt}
+        color={dark ? "#354453" : "#566775"}
+        surface="asphalt"
+      />
       <Boxes parts={parts.lines} color="#f6eacb" />
+      <Boxes parts={parts.edges} color="#e9e4d6" />
+      <Boxes parts={parts.crossings} color="#ece8dc" />
+      <Boxes
+        parts={parts.kerbs}
+        color={dark ? "#7d8783" : "#bdb8ac"}
+        surface="pavement"
+      />
       <Boxes
         parts={[...parts.railings, ...parts.pillars]}
         color={dark ? "#90aebd" : "#adc5ce"}

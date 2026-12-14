@@ -18,8 +18,12 @@ import { FABRIC_COLORS } from "./palette-fabric";
 // declining red, which is to say it was that red. Every colour here is checked
 // by tests/palette.test.ts against src/domain/palette.ts, and a new one that
 // strays into the encoding fails the build.
-const { walls: WALLS, roofs: ROOFS, cars: CARS, awnings: AWNINGS } =
-  FABRIC_COLORS;
+const {
+  walls: WALLS,
+  roofs: ROOFS,
+  cars: CARS,
+  awnings: AWNINGS,
+} = FABRIC_COLORS;
 const GROUND = 1.04;
 /** Stable pseudo-randomness for choices made at render time rather than in the
  * generator — which windows are lit, which bays hold a car. Same hash as the
@@ -194,7 +198,10 @@ export default function UrbanFabric({
       // Kept deliberately smaller than a house. A street tree the size of the
       // building behind it stops reading as a tree and starts reading as a
       // lollipop dropped on the map.
-      trunks.push({ position: [x, GROUND + 0.75, z], scale: [0.16, 1.5, 0.16] });
+      trunks.push({
+        position: [x, GROUND + 0.75, z],
+        scale: [0.16, 1.5, 0.16],
+      });
       if (season !== "winter")
         crowns.push({
           position: [x, GROUND + 1.75, z],
@@ -242,7 +249,8 @@ export default function UrbanFabric({
         pad(season === "winter" ? "#9fae8e" : "#86b971");
         // Two trees and a bench, offset so the square is not symmetrical.
         for (const sign of [-1, 1]) {
-          const tx = space.x + Math.cos(space.rotation) * sign * space.width * 0.26,
+          const tx =
+              space.x + Math.cos(space.rotation) * sign * space.width * 0.26,
             tz = space.z - Math.sin(space.rotation) * sign * space.width * 0.26;
           trunks.push({
             position: [tx, GROUND + 0.8, tz],
@@ -341,13 +349,13 @@ export default function UrbanFabric({
         ...ground,
         ...crossings,
         ...furnishings,
-        ...walls,
-        ...roofs,
         ...trims,
         ...windows,
         ...cars,
         ...lampHeads,
       ],
+      walls,
+      roofs,
       posts: [...trunks, ...lamps],
       crowns,
       litWindows,
@@ -364,6 +372,10 @@ export default function UrbanFabric({
   return (
     <group>
       <Boxes parts={parts.boxes} />
+      {/* Walls and roofs carry surface plates (render grain, roofing), so
+          they are the two batches split out of the shared cube batch. */}
+      <Boxes parts={parts.walls} surface="render" />
+      <Boxes parts={parts.roofs} surface="roof" />
       <Boxes parts={parts.posts} color="#5c6165" geometry={cylinder} />
       <Boxes parts={parts.crowns} geometry={treeGeometry} />
       <Boxes

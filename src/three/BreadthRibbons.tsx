@@ -25,7 +25,10 @@ export default function BreadthRibbons({
     const sectorsByTier = new Map<string, string[]>();
     for (const district of city.districts) {
       const tier = district.tier ?? district.id;
-      sectorsByTier.set(tier, [...(sectorsByTier.get(tier) ?? []), district.id]);
+      sectorsByTier.set(tier, [
+        ...(sectorsByTier.get(tier) ?? []),
+        district.id,
+      ]);
     }
     const ribbons: Part[] = [];
     for (const tier of city.tiers) {

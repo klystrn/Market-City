@@ -3,19 +3,22 @@
 // these stays clear of the green/red that encodes a company's daily move —
 // a rule an earlier comment claimed but nothing enforced, while five of these
 // colours in fact sat inside the encoding.
+// Muted towards weathered sandstone and render, as real streets read, while
+// staying clear of both the green/red move and the flat-day grey (asserted in
+// tests/palette.test.ts).
 export const FABRIC_COLORS = {
   walls: [
-    "#f0d9a8",
-    "#e9bb8c",
-    "#9fc6d8",
-    "#d9a6b8",
-    "#c3b6dd",
-    "#f2cf7c",
+    "#c1ae8d",
+    "#bfa483",
+    "#a1bec9",
+    "#b99c92",
+    "#b6a7ae",
+    "#c2ab7d",
     "#8fc2bd",
-    "#e5b67e",
-    "#aebfe0",
+    "#bda27e",
+    "#acb0ba",
   ],
-  roofs: ["#b78a46", "#8c6f9e", "#4f7f96", "#9c6478", "#5d7f8c", "#a8713f"],
+  roofs: ["#ad926a", "#9c878b", "#6d878e", "#a3857c", "#6a838a", "#a8713f"],
   cars: ["#edeef0", "#7f93a8", "#d9b04a", "#4f6f8f", "#8e6fb0", "#55707a"],
-  awnings: ["#dfa23f", "#4f9aa8", "#4f85b5", "#d9a441", "#a46fae"],
+  awnings: ["#bb9b67", "#6d999a", "#778d9d", "#b99b68", "#a6888f"],
 } as const;

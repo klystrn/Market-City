@@ -18,6 +18,7 @@ import type { Plot } from "@/domain/types";
 import {
   Boxes,
   landGeometry,
+  roadEdges,
   segment,
   treeGeometry,
   type Part,
@@ -28,6 +29,7 @@ import CivicSpaces from "./CivicSpaces";
 import { civicSites, districtSites } from "@/domain/civic";
 import Landmarks from "./Landmarks";
 import type { MapFeatures } from "@/domain/map-features";
+import { useSurface } from "./surface";
 export default function Terrain({
   mapFeatures,
   dark,
@@ -42,6 +44,8 @@ export default function Terrain({
   relativeVolume: number;
 }) {
   const palette = seasonPalette[season];
+  const water = useSurface("water");
+  const pavement = useSurface(season === "winter" ? "snow" : "ground");
   const geometry = useMemo(
     () => ({
       land: [mainland, ...islands].map((p) => landGeometry(p, 0.95)),
@@ -70,6 +74,7 @@ export default function Terrain({
       trunks: Part[] = [],
       crowns: Part[] = [],
       curbs: Part[] = [],
+      edges: Part[] = [],
       lamps: Part[] = [],
       petals: Part[] = [];
     for (const road of roads) {
@@ -87,6 +92,7 @@ export default function Terrain({
           ),
         );
         asphalt.push(segment(a, b, road.width, 0.045, elevation + 0.035));
+        if (!road.bridge) roadEdges(a, b, road.width, elevation, curbs, edges);
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
         for (let d = 1; d < length; d += 3) {
           const t = d / length,
@@ -261,6 +267,7 @@ export default function Terrain({
       trunks,
       crowns,
       curbs,
+      edges,
       lamps,
       plotsides,
       petals,
@@ -269,11 +276,17 @@ export default function Terrain({
   return (
     <group>
       <mesh geometry={geometry.water} position={[0, -0.65, 0]}>
-        <meshStandardMaterial color={palette.water} roughness={0.4} />
+        <meshStandardMaterial
+          {...water}
+          color={palette.water}
+          roughness={0.16}
+          metalness={0.1}
+        />
       </mesh>
       {geometry.land.map((g, i) => (
         <mesh key={i} geometry={g}>
           <meshStandardMaterial
+            {...pavement}
             color={dark ? "#466d56" : palette.ground}
             roughness={1}
           />
@@ -281,14 +294,28 @@ export default function Terrain({
       ))}
       {geometry.channels.map((g, i) => (
         <mesh key={i} geometry={g} position={[0, 0.96, 0]}>
-          <meshStandardMaterial color={palette.water} roughness={0.4} />
+          <meshStandardMaterial
+            {...water}
+            color={palette.water}
+            roughness={0.16}
+            metalness={0.1}
+          />
         </mesh>
       ))}
       {mapFeatures.mountains && <Mountains season={season} />}
       <Boxes parts={parts.curbs} color={dark ? "#748e91" : "#cec4b3"} />
-      <Boxes parts={parts.sidewalks} color={dark ? "#8f9995" : "#e6d7bd"} />
+      <Boxes parts={parts.edges} color="#e9e4d6" />
+      <Boxes
+        parts={parts.sidewalks}
+        color={dark ? "#8f9995" : "#e6d7bd"}
+        surface="pavement"
+      />
       <Boxes parts={parts.plotsides} color={dark ? "#80968f" : "#d9cfb6"} />
-      <Boxes parts={parts.asphalt} color={dark ? "#354453" : "#566775"} />
+      <Boxes
+        parts={parts.asphalt}
+        color={dark ? "#354453" : "#566775"}
+        surface="asphalt"
+      />
       <Boxes parts={[...parts.lines, ...parts.crosswalks]} color="#f6eacb" />
       <Boxes
         parts={[...parts.railings, ...parts.pillars]}

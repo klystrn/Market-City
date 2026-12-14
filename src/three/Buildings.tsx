@@ -3,6 +3,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Company, Plot } from "@/domain/types";
 import { performanceColor } from "@/domain/city";
+import { useSurface, type SurfaceName } from "./surface";
 type MaterialKind =
   | "towerGlass"
   | "taperGlass"
@@ -347,12 +348,52 @@ function architecture(plots: Plot[]) {
  * always flatten the one encoding that colour has to keep carrying.
  */
 const lit = new Set<MaterialKind>(["glass"]);
+/**
+ * Higgsfield surface plates per batch. Block walls take a window-free panel
+ * plate: those buildings already model their windows, so a window plate would
+ * draw a second, conflicting grid. The tower plate's lit windows
+ * are sparse, so after the close the shaft keeps its performance colour.
+ */
+const surfaceFor: Partial<Record<MaterialKind, SurfaceName>> = {
+  wall: "facade-panel",
+  towerGlass: "facade-glass",
+  taperGlass: "facade-glass",
+  drum: "facade-concrete",
+  roof: "roof",
+};
+/* Glazing is smooth and partly mirror-like; masonry, roofs and trim are matte. */
+const roughness: Record<MaterialKind, number> = {
+  towerGlass: 0.1,
+  taperGlass: 0.1,
+  glass: 0.08,
+  wall: 0.85,
+  drum: 0.6,
+  drumTrim: 0.5,
+  trim: 0.7,
+  roof: 0.92,
+  equipment: 0.5,
+  shadow: 1,
+};
+const metalness: Record<MaterialKind, number> = {
+  towerGlass: 0.55,
+  taperGlass: 0.55,
+  glass: 0.45,
+  wall: 0.02,
+  drum: 0.15,
+  drumTrim: 0.4,
+  trim: 0.05,
+  roof: 0.02,
+  equipment: 0.4,
+  shadow: 0,
+};
 interface Props {
   plots: Plot[];
   companies: Company[];
   dark: boolean;
   /** The exchange session is closed or after-hours. */
   night: boolean;
+  /** The renderer casts real shadows, so the painted drop shadows step aside. */
+  realShadows?: boolean;
   matches: string[] | null;
   focus: string | null;
   selected: string | null;
@@ -367,6 +408,7 @@ function Batch({
 }: Props & { parts: Piece[]; kind: MaterialKind }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const { invalidate } = useThree();
+  const surface = useSurface(surfaceFor[kind] ?? null, props.night ? 0.55 : 0);
   const lookup = useMemo(
     () => new Map(props.companies.map((c) => [c.ticker, c])),
     [props.companies],
@@ -396,7 +438,8 @@ function Batch({
         towerGlass: "#68a6bf",
         taperGlass: "#6294b2",
         trim: props.dark ? "#b5c7cf" : "#f1e5cf",
-        glass: props.dark ? "#699dad" : "#4a97b6",
+        // Real glazing reads darker than the wall and picks up the sky.
+        glass: props.dark ? "#4f7f8c" : "#3d6f86",
         roof: props.dark ? "#8296ae" : "#aec9d6",
         equipment: props.dark ? "#7d8980" : "#bfc5b9",
         shadow: "#304437",
@@ -472,19 +515,17 @@ function Batch({
       }
     >
       {kind === "shadow" ? (
-        <meshBasicMaterial transparent opacity={0.09} depthWrite={false} />
+        <meshBasicMaterial
+          transparent
+          opacity={props.realShadows ? 0 : 0.09}
+          depthWrite={false}
+          visible={!props.realShadows}
+        />
       ) : (
         <meshStandardMaterial
-          roughness={
-            kind === "towerGlass" || kind === "taperGlass"
-              ? 0.18
-              : kind === "glass"
-                ? 0.35
-                : 0.95
-          }
-          metalness={
-            kind === "towerGlass" || kind === "taperGlass" ? 0.4 : 0.05
-          }
+          {...surface}
+          roughness={roughness[kind]}
+          metalness={metalness[kind]}
           {...(props.night && lit.has(kind)
             ? { emissive: "#ffc361", emissiveIntensity: 1.15 }
             : {})}
